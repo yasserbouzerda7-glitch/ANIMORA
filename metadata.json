@@ -1,0 +1,6 @@
+{
+  "name": "ANIMORA",
+  "description": "Cinematic anime catalog, streaming source manager, episode tracker, community reviews, and admin platform with Arabic RTL, French, and English support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

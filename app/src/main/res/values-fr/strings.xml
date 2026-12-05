@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">ANIMORA</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_discover">Découvrir</string>
+    <string name="nav_library">Bibliothèque</string>
+    <string name="nav_community">Communauté</string>
+    <string name="nav_account">Compte</string>
+    <string name="settings_title">Paramètres</string>
+    <string name="language_setting">Langue de l\'interface</string>
+    <string name="language_live_note">Met à jour immédiatement les textes et le sens d\'affichage dans l\'application et avec les langues Android.</string>
+    <string name="lang_english">English</string>
+    <string name="lang_french">Français</string>
+    <string name="lang_arabic">العربية</string>
+    <string name="layout_direction_ltr">Sens d\'affichage : Gauche à droite (LTR)</string>
+    <string name="layout_direction_rtl">Sens d\'affichage : Droite à gauche (RTL)</string>
+    <string name="action_back">Retour</string>
+    <string name="action_menu">Menu</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_ok">OK</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="downloads_title">Téléchargements</string>
+    <string name="episodes_title">Épisodes</string>
+    <string name="terms_of_service">Conditions d\'utilisation</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
+    <string name="terms_of_service_body">ANIMORA propose la découverte du catalogue d\'animes via AniList/Jikan et lit uniquement des sources de streaming autorisées ou intégrations officielles configurées par les administrateurs.</string>
+    <string name="privacy_policy_body">L\'authentification utilise Google Credential Manager et Supabase Auth. Seuls votre identifiant, nom affiché, bio, bibliothèque, progression et préférences sont enregistrés et synchronisés.</string>
 </resources>

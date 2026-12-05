@@ -1,0 +1,233 @@
+ANIMORA — ANIVEXA API INTEGRATION REFERENCE (TEXT-ONLY)
+=======================================================
+This document contains the key documented information from the Anivexa-API repository README and project structure, so the AI coding assistant can understand the intended API integration without receiving the ZIP.
+
+SOURCE PROJECT
+-------------
+Repository: https://github.com/walterwhite-69/Anivexa-API
+Project name: Anivexa API
+Description: Anime episode catalog and streaming-source aggregator API. It uses AniList as its anime identity/catalog layer and aggregates provider results.
+
+IMPORTANT: This text is a reference to API design, routes, configuration, and provider names. It is NOT a copy of the complete source code and does not include provider implementations or extractor internals. Verify API behavior against the currently running server and its documentation. Do not invent response schemas.
+
+GOAL
+----
+Integrate Anivexa as an optional, isolated provider in the existing Android ANIMORA project. Do not rewrite the app, remove features, replace its database, alter authentication, or redesign unrelated screens. Preserve the existing catalog, player, downloads, admin, Supabase, notifications, community, settings, and other features.
+
+CATALOG / IDENTITY DEPENDENCY
+-----------------------------
+Anivexa uses AniList as its catalog and identity layer. If AniList or its dependency is unavailable, Anivexa may be partly unavailable or unstable. Anivexa expects an AniList ID for several routes.
+
+ANIVEXA DOCUMENTED PROVIDER LIST
+-------------------------------
+The repository README lists 13 providers wired into the API. Availability and coverage vary by title, location, and upstream conditions:
+
+1. anihq — sub/dub catalogs; title/installment matching
+2. reanime — broad catalog
+3. anikoto — broad catalog
+4. animegg — approximate/fuzzy title matching
+5. animenosub — subbed and dubbed episode catalogs
+6. anizone — sub, HLS, subtitle support noted by README
+7. aniwaves — HLS, MP4, embed fallbacks noted by README
+8. pahenime — AniList-ID-verified catalog; sub/dub embeds noted
+9. kickassanime (route key: kaa) — fuzzy title matching
+10. animedunya — MAL-backed; sub/HLS/subtitles noted
+11. animeonsen — AniList/MAL matching; sub/DASH/subtitles noted
+12. anipm — soft-sub and hard-sub variants
+13. animeheaven — sub episodes; MP4 noted
+
+Provider route identifiers (as documented):
+anihq, reanime, anikoto, animegg, animenosub, anizone, aniwaves, pahenime, kaa, animedunya, animeonsen, anipm, animeheaven.
+
+DOCUMENTED API ROUTES
+---------------------
+
+A) Cross-platform ID mapping:
+GET /map/:anilistId
+
+Purpose: returns mappings across platforms such as MAL, TVDB, TMDB, Kitsu, AniDB and others, depending on availability.
+
+Example route template:
+GET /map/16498
+
+B) Episode catalog:
+GET /episodes/:anilistId
+
+Purpose: returns episode catalog results from available providers for a given AniList ID. README describes smart background refresh.
+
+Example route template:
+GET /episodes/16498
+
+C) Filter episode catalog by provider:
+GET /episodes/:provider[/:provider...]/:anilistId
+
+Purpose: request results from one or more selected providers rather than all providers.
+
+Documented example:
+GET /episodes/anizone/anihq/16498
+
+This example is meant to request results from anizone and anihq for AniList ID 16498. Verify exact routing and response structure against the running server.
+
+D) Watch/source endpoint:
+GET /watch/:provider/:anilistId/sub|dub/:provider-:ep
+
+Purpose described by README: returns watch/source information for a particular episode from a provider, for the chosen track (sub or dub), and provider episode identifier/number as required by route syntax.
+
+Important: Treat this endpoint as returning source/watch information, not automatically as a playable direct media file. It may return an embed or other source type. Inspect actual response fields and permitted use. Never assume every returned URL is a direct stream.
+
+E) ReAnime direct-stream route:
+GET /stream/reanime/:id/sub|dub/:ep
+
+README describes this route as returning an HTTP 302 redirect to an HLS stream. Treat redirects and stream availability as volatile and provider-specific. Do not implement any protected extraction/decryption or bypass mechanism based on README snippets.
+
+EXAMPLE ROUTE PATTERNS (ILLUSTRATIVE)
+-------------------------------------
+If AniList ID = 16498:
+
+- ID mapping: /map/16498
+- All episode-provider catalog results: /episodes/16498
+- Selected providers: /episodes/anizone/anihq/16498
+- Watch endpoint route pattern (provider, ID, track, provider episode): /watch/{provider}/{anilistId}/{sub-or-dub}/{provider-episode-id-or-number}
+
+The exact watch path segment grammar is documented as:
+GET /watch/:provider/:anilistId/sub|dub/:provider-:ep
+Do not guess provider episode identifiers; use actual episode catalog response fields and verified route conventions.
+
+RESPONSE HANDLING RULES
+-----------------------
+- First inspect real API responses from the server. Do not make up JSON field names.
+- Parse only fields actually returned. Tolerate absent/null/unknown fields.
+- Keep provider identifiers and provider episode IDs separate from ANIMORA's internal episode IDs.
+- Do not attach episodes to the wrong anime. Confirm identity/mapping before accepting provider matches.
+- Keep provider-specific metadata in an adapter or normalized model.
+- Distinguish sub/dub only when the response explicitly identifies it.
+- Handle provider disagreement, duplicates, missing episode numbers, specials, multi-part episodes, seasons, and title variants cautiously.
+- If no match is verified, show no results or a transparent match warning instead of inventing episodes.
+- A source URL, HTTP status, embed page, or manifest response is NOT proof that a user can watch the episode successfully.
+
+SELF-HOSTING INFORMATION FROM README
+------------------------------------
+Repository clone:
+git clone https://github.com/walterwhite-69/Anivexa-API
+cd Anivexa-API
+
+README setup sequence:
+npm install
+cp .env.example .env
+node server.js
+
+The README says the project runs on Node.js and does not require a build step. Verify the actual package scripts and server entry point in the current repository before deployment.
+
+ENVIRONMENT VARIABLES IN .env.example
+------------------------------------
+CACHE_ENABLED=false
+DEFAULT_REDIS_TTL=900
+UPSTASH_REDIS_REST_URL=YOUR_UPSTASH_REDIS_REST_URL
+UPSTASH_REDIS_REST_TOKEN=YOUR_UPSTASH_REDIS_REST_TOKEN
+PORT=4000
+
+Variable notes:
+- CACHE_ENABLED: disabled by default; enabling may activate memory/disk/Redis caching according to project configuration.
+- DEFAULT_REDIS_TTL: default fallback expiry for Redis writes (seconds); README says most entries may have provider/item-specific TTL logic.
+- UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN: used only when Redis caching is enabled. Keep Redis credentials server-side and never put them in the Android APK or Git.
+- PORT: server port in local Node server configuration; README indicates serverless deployments may ignore this setting.
+
+DEPLOYMENT NOTES FROM README
+---------------------------
+README cautions that Vercel is not recommended for this API because shared datacenter IP addresses may be blocked by upstream anime sites and provider calls may fail or return little data. README suggests self-hosted VPS or other hosting such as Railway/Render, but provider availability is not guaranteed on any host. Test the deployment you choose. Hosting must comply with provider terms, copyright, local law, and hosting platform rules.
+
+TESTING NOTES FROM README
+------------------------
+README documents:
+npm test
+npm start
+
+In a second terminal, the live provider integration test is documented as:
+npm run test:providers
+
+Examples from README:
+npm run test:providers -- --anime-id 113415
+npm run test:providers -- --anime-id 113415 --provider reanime,anihq
+npm run test:providers -- --origin http://localhost:4000
+
+README describes the test as checking episode catalogs, selected watch routes, registered embed extractors, and returned media/manifest types. It distinguishes API/watch status from playback verification. Provider-specific tests and IDs are fixtures/test cases—not guarantees of current content availability. Do not run or implement protected-stream extraction/decryption, challenge bypass, DRM circumvention, or cookie/credential forwarding. Only use permitted documented API functionality and authorized media.
+
+ANIVEXA PROJECT STRUCTURE (OBSERVED IN THE SUPPLIED ZIP)
+--------------------------------------------------------
+Key files/folders included:
+- server.js — local server entry point referenced by README.
+- index.js — central request routing and API behavior.
+- api/ — handler files for serverless-style entry points.
+- core/anilist.js — AniList integration.
+- core/mapper.js — cross-platform mapping.
+- core/episode-cache.js — episode responses/cache.
+- core/episode-strategy.js — provider strategy.
+- core/smartcache.js — cache helpers/config.
+- core/new-provider-utils.js — shared provider utilities.
+- core/wreq.js — request helper.
+- providers/ — individual provider modules.
+- extractors/ — extractor modules for third-party embed/media sources; do not implement protected extraction/decryption/bypass functionality.
+- scripts/provider-check.js — live test helper described in README.
+- scripts/provider-cases.json — provider test cases described in README.
+- package.json / package-lock.json — Node dependencies and scripts.
+- docs/ — documentation pages.
+- test/ — automated tests/fixtures.
+
+ANIMORA INTEGRATION REQUIREMENTS
+-------------------------------
+1. Inspect ANIMORA project and reuse its existing provider/source repository, player, models, navigation, ViewModels, health-report/admin logic, and caching whenever possible.
+2. Implement a distinct AnivexaProvider adapter, not a rewrite of existing repositories.
+3. Make provider enable/disable and base URL configurable.
+4. Do not hardcode localhost in production app. localhost is only the developer's own device; Android emulator and phone networking require appropriate host/network setup. Explain configuration and allow changing the API origin.
+5. The app should call the user's deployed/self-hosted API origin. Do not claim this text file itself provides a running server.
+6. Fetch episodes from documented episode route(s), parse real responses, and normalize carefully.
+7. Use the map route when mapping is needed, with safe handling of missing mappings.
+8. Build source selection based on actual response data and provider metadata.
+9. Use the existing ANIMORA player only for media/embed types the app can legitimately and technically support. For authorized direct HLS/DASH/MP4, verify format compatibility. For embeds, use existing safe embed handling; do not bypass site protections.
+10. Do not implement extractor code that decrypts, unwraps, bypasses anti-bot/challenges, defeats access controls, or forwards credentials/cookies to protected third-party sites. Mark such provider paths unsupported if they require these techniques.
+11. Implement health checks with honest distinctions:
+   - NOT_TESTED
+   - REQUEST_PENDING
+   - API_REACHABLE
+   - EMBED_PAGE_REACHABLE (if tested)
+   - MANIFEST_VALIDATED (only if actually validated)
+   - PLAYBACK_CONFIRMED (only if genuine playback test was performed)
+   - TEMPORARILY_UNAVAILABLE
+   - FAILED
+   - TIMEOUT
+   - RATE_LIMITED
+   - UNSUPPORTED
+12. Health reports must store appropriate details such as anime/episode/provider, timestamp, duration, check type, and concise safe error. Do not leak secrets, cookies, auth headers, or tokens.
+13. Add rate limits, cooldowns, cancellation, bounded concurrency, timeouts, safe retries, caching, and offline fallback. Do not flood provider endpoints.
+14. Admin reports should allow filtering by provider, status, anime, episode, date and source type if ANIMORA's existing design supports it.
+15. Keep automated health checks separate from user-submitted reports. Do not treat a single report as definitive proof.
+16. Preserve existing database/security/RLS and authentication rules. Do not change unrelated auth, Supabase, community, downloads, notifications, profile or other features.
+17. Provide loading, empty, offline, mismatch, unavailable, unsupported and retry states.
+18. Avoid unnecessary UI recompositions and keep lists efficient; preserve scroll position.
+19. Add unit tests using mock responses for parsing, mapping, episode normalization, duplicate handling, timeout/cancellation, status classification, and regression.
+20. Run builds/tests where available. State clearly which tests actually ran and which could not be run. Do not fabricate success.
+
+EXPECTED IMPLEMENTATION DELIVERABLE
+-----------------------------------
+Implement, not just describe:
+- A dedicated Anivexa provider adapter inside the existing ANIMORA architecture.
+- Configurable API origin.
+- Mapping and episode-catalog integration using verified routes and real response schemas.
+- Source/watch UI for supported and permitted source types.
+- Health-report integration using existing admin/report architecture.
+- Tests.
+- A concise completion report including files changed, setup steps, limitations, actual test/build outcomes, and how to turn the provider off.
+
+DO NOT
+------
+- Rebuild ANIMORA from scratch.
+- Delete or replace existing features.
+- Assume the API is already hosted or running.
+- Invent sample response fields as if verified.
+- Claim streams are working without a genuine playback test.
+- Implement protected stream decryption, DRM bypass, CAPTCHA/challenge bypass, anti-bot bypass, access-control circumvention, or cookie/credential forwarding.
+- Hide unsupported functionality behind a fake success state.
+- Commit credentials, tokens, or Redis secrets.
+- Make unrelated UI or database changes.
+
+Priority: maintainable integration, honest diagnostics, and preserving ANIMORA's existing behavior.

@@ -1,8 +1,10 @@
 package com.example.core.auth
 
+import android.app.Activity
 import android.content.Context
-import android.content.MutableContextWrapper
+import android.content.ContextWrapper
 import android.util.Base64
+import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -10,12 +12,23 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.BuildConfig
+import com.example.R
+import com.example.core.firebase.awaitResult
 import com.example.core.network.SupabaseBridge
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 data class GoogleAccountInfo(
@@ -25,6 +38,7 @@ data class GoogleAccountInfo(
   val avatarUrl: String?,
   val idToken: String,
   val nonce: String?,
+  val firebaseUid: String? = null,
 )
 
 sealed interface GoogleSignInAttempt {
@@ -36,94 +50,190 @@ sealed interface GoogleSignInAttempt {
 }
 
 class GoogleSignInHelper(private val supabaseBridge: SupabaseBridge) {
+  companion object {
+    private const val TAG = "Auth"
+  }
+
   val isGoogleClientConfigured: Boolean
-    get() {
-      val id = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
-      return id.isNotBlank() && !id.contains("YOUR_GOOGLE_WEB_CLIENT_ID")
+    get() = supabaseBridge.isConfigured
+
+  fun isFirebaseGoogleConfigured(context: Context): Boolean =
+    resolveWebClientId(context) != null
+
+  private fun resolveWebClientId(context: Context): String? =
+    runCatching {
+      context.getString(R.string.default_web_client_id).trim().takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+  private fun resolveFirebaseAuth(context: Context): FirebaseAuth? {
+    val appCtx = context.applicationContext
+    return runCatching {
+      if (FirebaseApp.getApps(appCtx).isEmpty()) {
+        FirebaseApp.initializeApp(appCtx)
+      }
+      if (FirebaseApp.getApps(appCtx).isNotEmpty()) Firebase.auth else null
+    }.getOrNull()
+  }
+
+  fun currentFirebaseAccount(context: Context): GoogleAccountInfo? {
+    val user = resolveFirebaseAuth(context)?.currentUser ?: return null
+    return mapFirebaseUser(user, idToken = "")
+  }
+
+  suspend fun attemptAutoSignIn(context: Context): GoogleAccountInfo? {
+    val auth = resolveFirebaseAuth(context) ?: return null
+    auth.currentUser?.let { existingUser ->
+      return mapFirebaseUser(existingUser, idToken = "")
     }
+    val clientId = resolveWebClientId(context) ?: return null
+    val googleIdOption =
+      GetGoogleIdOption.Builder()
+        .setFilterByAuthorizedAccounts(true)
+        .setServerClientId(clientId)
+        .setAutoSelectEnabled(true)
+        .build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+    val credentialManager = CredentialManager.create(context)
+    return try {
+      val hostContext = context.findActivity() ?: context
+      val cred = credentialManager.getCredential(hostContext, request).credential
+      if (
+        cred is CustomCredential &&
+          cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+      ) {
+        val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
+        val authResult =
+          auth.signInWithCredential(GoogleAuthProvider.getCredential(googleCred.idToken, null))
+            .awaitResult()
+        val firebaseUser = authResult.user ?: return null
+        mapFirebaseUser(firebaseUser, googleCred.idToken, googleCred)
+      } else {
+        null
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      null
+    }
+  }
 
   suspend fun signInWithGoogle(activityContext: Context): GoogleSignInAttempt {
-    if (!isGoogleClientConfigured) {
-      val pkce = createPkcePair()
-      val oauthUrl = supabaseBridge.buildGoogleOAuthAuthorizeUrl(codeChallenge = pkce.codeChallenge)
-      return if (!oauthUrl.isNullOrBlank()) {
-        GoogleSignInAttempt.LaunchBrowserOAuth(oauthUrl, pkce.codeVerifier)
-      } else {
-        GoogleSignInAttempt.NotConfigured(
-          "Google Sign-In requires GOOGLE_WEB_CLIENT_ID (or SUPABASE_URL + SUPABASE_ANON_KEY with Google OAuth enabled) configured in the AI Studio Secrets panel."
+    val clientId =
+      resolveWebClientId(activityContext)
+        ?: return GoogleSignInAttempt.NotConfigured(
+          "Google Sign-In configuration missing: default_web_client_id not found"
         )
-      }
-    }
 
-    val rawNonce = generateSecureRandomNonce()
-    val hashedNonce = sha256Hex(rawNonce)
     val credentialManager = CredentialManager.create(activityContext)
-    val signInOption =
-      GetSignInWithGoogleOption.Builder(serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim())
-        .setNonce(hashedNonce)
-        .build()
-
+    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
-    val mutableContext = MutableContextWrapper(activityContext)
+    val hostContext = activityContext.findActivity() ?: activityContext
 
     return try {
-      val response = credentialManager.getCredential(context = mutableContext, request = request)
+      val response = credentialManager.getCredential(context = hostContext, request = request)
       val credential = response.credential
       if (
         credential is CustomCredential &&
           credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
       ) {
         val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
-        val claims = decodeJwtClaims(googleCred.idToken)
-        val sub = claims?.optString("sub").orEmpty().ifBlank { googleCred.id }
-        val email = claims?.optString("email").orEmpty().ifBlank { googleCred.id }
-        val displayName =
-          googleCred.displayName?.takeIf { it.isNotBlank() }
-            ?: claims?.optString("name")?.takeIf { it.isNotBlank() }
-            ?: email.substringBefore("@")
-        val avatarUrl =
-          googleCred.profilePictureUri?.toString()
-            ?: claims?.optString("picture")?.takeIf { it.isNotBlank() }
+        val firebaseAuth =
+          resolveFirebaseAuth(activityContext)
+            ?: return GoogleSignInAttempt.Error("Firebase Auth is not initialized")
+
+        val firebaseCred = GoogleAuthProvider.getCredential(googleCred.idToken, null)
+        val authResult = firebaseAuth.signInWithCredential(firebaseCred).awaitResult()
+        val firebaseUser =
+          authResult.user
+            ?: return GoogleSignInAttempt.Error("Firebase authentication returned no user")
 
         GoogleSignInAttempt.Success(
-          GoogleAccountInfo(
-            googleSub = sub,
-            email = email,
-            displayName = displayName,
-            avatarUrl = avatarUrl,
-            idToken = googleCred.idToken,
-            nonce = rawNonce,
-          )
+          mapFirebaseUser(firebaseUser, googleCred.idToken, googleCred)
         )
       } else {
         GoogleSignInAttempt.Error("Unsupported credential type returned by provider")
       }
-    } catch (_: GetCredentialCancellationException) {
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: GetCredentialCancellationException) {
+      Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
       GoogleSignInAttempt.Cancelled
     } catch (e: NoCredentialException) {
-      fallbackToSupabaseOAuth(e.errorMessage?.toString() ?: "No Google account available on this device")
+      Log.w(TAG, "No Google account available on device: ${e.message}", e)
+      GoogleSignInAttempt.Error(
+        e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+          ?: "No Google account available on this device"
+      )
     } catch (e: GetCredentialException) {
-      fallbackToSupabaseOAuth(e.errorMessage?.toString() ?: e.localizedMessage ?: "Google Sign-In failed")
+      Log.e(TAG, "Google Credential Manager error: ${e.message}", e)
+      GoogleSignInAttempt.Error(
+        e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+          ?: e.localizedMessage
+          ?: "Google Sign-In failed"
+      )
     } catch (e: Exception) {
+      Log.e(TAG, "Firebase Google Sign-In failed", e)
       GoogleSignInAttempt.Error(e.localizedMessage ?: "Google Sign-In failed")
     }
   }
 
-  private fun fallbackToSupabaseOAuth(fallbackError: String): GoogleSignInAttempt {
-    val pkce = createPkcePair()
-    val oauthUrl = supabaseBridge.buildGoogleOAuthAuthorizeUrl(codeChallenge = pkce.codeChallenge)
-    return if (!oauthUrl.isNullOrBlank()) {
-      GoogleSignInAttempt.LaunchBrowserOAuth(oauthUrl, pkce.codeVerifier)
-    } else {
-      GoogleSignInAttempt.Error(fallbackError)
+  suspend fun clearCredentialState(context: Context) {
+    withContext(NonCancellable) {
+      try {
+        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to clear credential state: ${e.message}")
+      } finally {
+        runCatching { resolveFirebaseAuth(context)?.signOut() }
+      }
     }
   }
 
-  suspend fun clearCredentialState(context: Context) {
-    runCatching {
-      CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-    }
+  private fun mapFirebaseUser(
+    user: FirebaseUser,
+    idToken: String,
+    googleCred: GoogleIdTokenCredential? = null,
+  ): GoogleAccountInfo {
+    val claims = if (idToken.isNotBlank()) decodeJwtClaims(idToken) else null
+    val email =
+      user.email?.takeIf { it.isNotBlank() }
+        ?: claims?.optString("email")?.takeIf { it.isNotBlank() }
+        ?: googleCred?.id
+        ?: "${user.uid}@firebase.local"
+    val displayName =
+      user.displayName?.takeIf { it.isNotBlank() }
+        ?: googleCred?.displayName?.takeIf { it.isNotBlank() }
+        ?: claims?.optString("name")?.takeIf { it.isNotBlank() }
+        ?: email.substringBefore("@")
+    val avatarUrl =
+      user.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+        ?: googleCred?.profilePictureUri?.toString()
+        ?: claims?.optString("picture")?.takeIf { it.isNotBlank() }
+    val googleSub =
+      user.providerData
+        .firstOrNull { it.providerId == GoogleAuthProvider.PROVIDER_ID }
+        ?.uid
+        ?.takeIf { it.isNotBlank() }
+        ?: claims?.optString("sub")?.takeIf { it.isNotBlank() }
+        ?: googleCred?.id
+        ?: user.uid
+    return GoogleAccountInfo(
+      googleSub = googleSub,
+      email = email,
+      displayName = displayName,
+      avatarUrl = avatarUrl,
+      idToken = idToken,
+      nonce = null,
+      firebaseUid = user.uid,
+    )
   }
+
+  private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+      is Activity -> this
+      is ContextWrapper -> baseContext.findActivity()
+      else -> null
+    }
 
   private fun decodeJwtClaims(idToken: String): JSONObject? {
     val parts = idToken.split(".")
@@ -132,20 +242,6 @@ class GoogleSignInHelper(private val supabaseBridge: SupabaseBridge) {
       val decoded = Base64.decode(parts[1], Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
       JSONObject(String(decoded, Charsets.UTF_8))
     }.getOrNull()
-  }
-
-  private fun generateSecureRandomNonce(byteLength: Int = 32): String {
-    val randomBytes = ByteArray(byteLength)
-    SecureRandom().nextBytes(randomBytes)
-    return Base64.encodeToString(
-      randomBytes,
-      Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING,
-    )
-  }
-
-  private fun sha256Hex(input: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-    return digest.joinToString("") { "%02x".format(it) }
   }
 
   data class PkcePair(

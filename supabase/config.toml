@@ -1,0 +1,2 @@
+[functions.animedoc-proxy]
+verify_jwt = false

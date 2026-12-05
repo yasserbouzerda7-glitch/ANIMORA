@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "FirebaseUserProfile": {
+      "title": "FirebaseUserProfile",
+      "description": "Authenticated user profile synchronized after Google Sign-In via Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "googleSub": {
+          "type": "string",
+          "description": "Google account subject identifier."
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username shown in the app."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email address."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Google profile photo URL."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short user bio."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "ADMIN"],
+          "description": "User authorization role."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUSPENDED"],
+          "description": "Current account status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "username", "email", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted server-managed admin privilege marker document.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Admin user UID."
+        }
+      },
+      "required": ["userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/FirebaseUserProfile"
+      },
+      "description": "User profiles keyed by Firebase Auth UID."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Trusted admin role lookup collection."
+    }
+  }
+}

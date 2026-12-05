@@ -14,6 +14,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class CommunitySortMode {
+  LATEST,
+  MOST_LIKED,
+}
+
 data class CommunityPostItem(
   val comment: CommentEntity,
   val anime: AnimeSummary?,
@@ -28,6 +33,12 @@ class CommunityViewModel(
   private val _feedbackMessage = MutableStateFlow<String?>(null)
   val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
 
+  private val _searchQuery = MutableStateFlow("")
+  val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+  private val _sortMode = MutableStateFlow(CommunitySortMode.LATEST)
+  val sortMode: StateFlow<CommunitySortMode> = _sortMode.asStateFlow()
+
   val cachedAnime: StateFlow<List<AnimeSummary>> =
     catalogRepository
       .observeCachedCatalog()
@@ -37,26 +48,55 @@ class CommunityViewModel(
     combine(
       communityRepository.observeRecentComments(),
       catalogRepository.observeCachedCatalog(),
-    ) { allComments, animeList ->
+      _searchQuery,
+      _sortMode,
+    ) { allComments, animeList, query, sort ->
       val animeMap = animeList.associateBy { it.id }
       val repliesByParent =
         allComments.filter { !it.parentCommentId.isNullOrBlank() }.groupBy { it.parentCommentId!! }
-      allComments
-        .filter { it.parentCommentId.isNullOrBlank() }
-        .map { top ->
-          CommunityPostItem(
-            comment = top,
-            anime = animeMap[top.animeId],
-            replies = repliesByParent[top.id].orEmpty().sortedBy { it.createdAt },
+      val trimmedQuery = query.trim().lowercase()
+      val items =
+        allComments
+          .filter { it.parentCommentId.isNullOrBlank() }
+          .map { top ->
+            CommunityPostItem(
+              comment = top,
+              anime = animeMap[top.animeId],
+              replies = repliesByParent[top.id].orEmpty().sortedBy { it.createdAt },
+            )
+          }
+          .filter { item ->
+            if (trimmedQuery.isEmpty()) true
+            else {
+              item.comment.content.lowercase().contains(trimmedQuery) ||
+                item.comment.username.lowercase().contains(trimmedQuery) ||
+                (item.anime?.title?.lowercase()?.contains(trimmedQuery) == true)
+            }
+          }
+      when (sort) {
+        CommunitySortMode.LATEST -> items.sortedByDescending { it.comment.createdAt }
+        CommunitySortMode.MOST_LIKED ->
+          items.sortedWith(
+            compareByDescending<CommunityPostItem> { it.comment.likesCount }
+              .thenByDescending { it.comment.createdAt }
           )
-        }
+      }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+  fun updateSearchQuery(query: String) {
+    _searchQuery.value = query
+  }
+
+  fun setSortMode(mode: CommunitySortMode) {
+    _sortMode.value = mode
+  }
 
   fun publishPost(
     userId: String,
     animeId: Long,
     content: String,
     isSpoiler: Boolean,
+    episodeNumber: Int? = null,
     parentCommentId: String? = null,
   ) {
     viewModelScope.launch {
@@ -64,7 +104,7 @@ class CommunityViewModel(
         .addComment(
           userId = userId,
           animeId = animeId,
-          episodeNumber = null,
+          episodeNumber = episodeNumber,
           content = content,
           isSpoiler = isSpoiler,
           parentCommentId = parentCommentId,

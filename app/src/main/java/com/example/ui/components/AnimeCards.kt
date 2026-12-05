@@ -31,28 +31,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.core.i18n.LocalAnimoraStrings
 import com.example.data.model.AnimeSummary
 import com.example.data.model.ContinueWatchingItem
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CrimsonError
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElevatedNight
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.SurfaceGlass
+import com.example.ui.theme.SunsetAmberPlay
+import com.example.ui.theme.SunsetCanvas
+import com.example.ui.theme.SunsetCrimson
+import com.example.ui.theme.SunsetCrimsonBright
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -66,18 +67,28 @@ fun HeroBannerCard(
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalAnimoraStrings.current
+  val context = LocalContext.current
+  val heroUrl = anime.bannerImageUrl ?: anime.coverImageUrl
+  val heroRequest =
+    remember(heroUrl) {
+      ImageRequest.Builder(context)
+        .data(heroUrl)
+        .size(960, 760)
+        .crossfade(140)
+        .build()
+    }
   Box(
     modifier =
       modifier
         .fillMaxWidth()
         .height(380.dp)
         .clip(RoundedCornerShape(24.dp))
-        .background(ElevatedNight)
+        .background(MaterialTheme.colorScheme.surfaceVariant)
         .clickable(onClick = onDetailClick)
         .testTag("hero_banner_card")
   ) {
     AsyncImage(
-      model = anime.bannerImageUrl ?: anime.coverImageUrl,
+      model = heroRequest,
       contentDescription = anime.title,
       contentScale = ContentScale.Crop,
       modifier = Modifier.fillMaxSize(),
@@ -89,9 +100,9 @@ fun HeroBannerCard(
             Brush.verticalGradient(
               colors =
                 listOf(
-                  ObsidianBlack.copy(alpha = 0.15f),
-                  ObsidianBlack.copy(alpha = 0.55f),
-                  ObsidianBlack.copy(alpha = 0.96f),
+                  SunsetCanvas.copy(alpha = 0.14f),
+                  SunsetCanvas.copy(alpha = 0.56f),
+                  SunsetCanvas.copy(alpha = 0.96f),
                 )
             )
           )
@@ -101,13 +112,13 @@ fun HeroBannerCard(
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Surface(
-        color = RoyalViolet.copy(alpha = 0.85f),
+        color = SunsetCrimson.copy(alpha = 0.92f),
         shape = RoundedCornerShape(50),
       ) {
         Text(
           text = strings.featuredLabel,
           style = MaterialTheme.typography.labelSmall,
-          color = TextPrimary,
+          color = Color.White,
           modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
         )
       }
@@ -149,7 +160,7 @@ fun HeroBannerCard(
           Text(
             text = anime.genres.take(2).joinToString(" / "),
             style = MaterialTheme.typography.bodyMedium,
-            color = ElectricBlue,
+            color = SunsetCrimsonBright,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -163,7 +174,7 @@ fun HeroBannerCard(
         Button(
           onClick = onWatchClick,
           modifier = Modifier.weight(1f).height(48.dp).testTag("hero_watch_button"),
-          colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue, contentColor = ObsidianBlack),
+          colors = ButtonDefaults.buttonColors(containerColor = SunsetAmberPlay, contentColor = Color(0xFF1A0A02)),
           shape = RoundedCornerShape(14.dp),
         ) {
           Icon(Icons.Rounded.PlayArrow, contentDescription = null)
@@ -175,7 +186,7 @@ fun HeroBannerCard(
           modifier = Modifier.size(48.dp).testTag("hero_favorite_button"),
           colors =
             IconButtonDefaults.filledTonalIconButtonColors(
-              containerColor = SurfaceGlass.copy(alpha = 0.9f),
+              containerColor = Color.Black.copy(alpha = 0.55f),
               contentColor = if (isFavorite) CrimsonError else TextPrimary,
             ),
         ) {
@@ -190,7 +201,7 @@ fun HeroBannerCard(
           modifier = Modifier.size(48.dp),
           colors =
             IconButtonDefaults.filledTonalIconButtonColors(
-              containerColor = SurfaceGlass.copy(alpha = 0.9f),
+              containerColor = Color.Black.copy(alpha = 0.55f),
               contentColor = TextPrimary,
             ),
         ) {
@@ -222,10 +233,19 @@ fun AnimePosterCard(
         Modifier.fillMaxWidth()
           .height((widthDp * 1.42f).dp)
           .clip(RoundedCornerShape(14.dp))
-          .background(ElevatedNight)
+          .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
+      val context = LocalContext.current
+      val coverRequest =
+        remember(anime.coverImageUrl, widthDp) {
+          ImageRequest.Builder(context)
+            .data(anime.coverImageUrl)
+            .size((widthDp * 3).coerceAtLeast(320), (widthDp * 4.2f).toInt().coerceAtLeast(440))
+            .crossfade(140)
+            .build()
+        }
       AsyncImage(
-        model = anime.coverImageUrl,
+        model = coverRequest,
         contentDescription = anime.title,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
@@ -235,16 +255,16 @@ fun AnimePosterCard(
           Modifier.fillMaxSize()
             .background(
               Brush.verticalGradient(
-                listOf(Color.Transparent, Color.Transparent, ObsidianBlack.copy(alpha = 0.72f))
+                listOf(Color.Transparent, Color.Transparent, SunsetCanvas.copy(alpha = 0.78f))
               )
             )
       )
       if (anime.averageScore > 0) {
         Surface(
           modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-          color = ObsidianBlack.copy(alpha = 0.82f),
+          color = SunsetCanvas.copy(alpha = 0.84f),
           shape = RoundedCornerShape(8.dp),
-          border = BorderStroke(1.dp, SurfaceBorder),
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -267,13 +287,13 @@ fun AnimePosterCard(
       }
       Surface(
         modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
-        color = RoyalViolet.copy(alpha = 0.85f),
+        color = SunsetCrimson.copy(alpha = 0.90f),
         shape = RoundedCornerShape(6.dp),
       ) {
         Text(
           text = anime.format,
           style = MaterialTheme.typography.labelSmall,
-          color = TextPrimary,
+          color = Color.White,
           modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
       }
@@ -281,7 +301,7 @@ fun AnimePosterCard(
     Text(
       text = anime.title,
       style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-      color = TextPrimary,
+      color = MaterialTheme.colorScheme.onBackground,
       maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
@@ -289,7 +309,7 @@ fun AnimePosterCard(
       Text(
         text = anime.genres.take(2).joinToString(" • "),
         style = MaterialTheme.typography.labelSmall,
-        color = TextSecondary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -304,21 +324,32 @@ fun ContinueWatchingCard(
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalAnimoraStrings.current
+  val remainingMin = (item.remainingMs / 60_000L).coerceAtLeast(0L)
   Surface(
     modifier =
       modifier
-        .width(230.dp)
+        .width(236.dp)
         .clip(RoundedCornerShape(16.dp))
         .clickable(onClick = onClick)
         .testTag("continue_watching_${item.anime.id}"),
-    color = ElevatedNight,
+    color = MaterialTheme.colorScheme.surfaceVariant,
     shape = RoundedCornerShape(16.dp),
-    border = BorderStroke(1.dp, SurfaceBorder),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
     Column {
-      Box(modifier = Modifier.fillMaxWidth().height(124.dp)) {
+      Box(modifier = Modifier.fillMaxWidth().height(126.dp)) {
+        val context = LocalContext.current
+        val cwUrl = item.anime.bannerImageUrl ?: item.anime.coverImageUrl
+        val cwRequest =
+          remember(cwUrl) {
+            ImageRequest.Builder(context)
+              .data(cwUrl)
+              .size(680, 380)
+              .crossfade(120)
+              .build()
+          }
         AsyncImage(
-          model = item.anime.bannerImageUrl ?: item.anime.coverImageUrl,
+          model = cwRequest,
           contentDescription = item.anime.title,
           contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxSize(),
@@ -327,37 +358,56 @@ fun ContinueWatchingCard(
           modifier =
             Modifier.fillMaxSize()
               .background(
-                Brush.verticalGradient(listOf(Color.Transparent, ObsidianBlack.copy(alpha = 0.8f)))
+                Brush.verticalGradient(listOf(Color.Transparent, SunsetCanvas.copy(alpha = 0.85f)))
               )
         )
         Surface(
           modifier = Modifier.align(Alignment.Center),
-          color = ElectricBlue.copy(alpha = 0.9f),
+          color = SunsetAmberPlay.copy(alpha = 0.94f),
           shape = RoundedCornerShape(50),
         ) {
           Icon(
             Icons.Rounded.PlayArrow,
             contentDescription = strings.watchNow,
-            tint = ObsidianBlack,
+            tint = Color(0xFF1A0A02),
             modifier = Modifier.padding(8.dp).size(24.dp),
           )
         }
-        Text(
-          text = "S${item.seasonNumber} • ${strings.episodeNumberLabel} ${item.episodeNumber}",
-          style = MaterialTheme.typography.labelSmall,
-          color = TextPrimary,
-          modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-        )
+        Row(
+          modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "S${item.seasonNumber} • ${strings.episodeNumberLabel} ${item.episodeNumber}",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextPrimary,
+          )
+          if (remainingMin > 0L) {
+            Surface(
+              color = SunsetCanvas.copy(alpha = 0.78f),
+              shape = RoundedCornerShape(6.dp),
+            ) {
+              Text(
+                text = "${remainingMin}m ${strings.remainingLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = SunsetCrimsonBright,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              )
+            }
+          }
+        }
       }
       LinearProgressIndicator(
         progress = { item.progressFraction },
         modifier = Modifier.fillMaxWidth().height(3.dp),
-        color = ElectricBlue,
-        trackColor = SurfaceGlass,
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
       )
       Text(
         text = item.anime.title,
         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

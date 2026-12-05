@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import com.example.data.local.AccountStatus
 import com.example.data.local.CommentEntity
 import com.example.data.local.CommunityDao
 import com.example.data.local.ProfileDao
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 class CommunityRepository(
   private val communityDao: CommunityDao,
   private val profileDao: ProfileDao,
+  private val minPostIntervalMs: Long = 0L,
 ) {
   fun observeComments(animeId: Long, episodeNumber: Int?): Flow<List<CommentEntity>> =
     communityDao.observeComments(animeId, episodeNumber)
@@ -29,6 +31,17 @@ class CommunityRepository(
       val clean = content.trim()
       require(clean.length in 2..1000) { "Comment must be 2–1000 characters" }
       val profile = profileDao.getProfileById(userId) ?: error("Sign in to post comments")
+      if (profile.accountStatus == AccountStatus.SUSPENDED.name) {
+        throw SecurityException("Suspended accounts cannot post comments")
+      }
+      if (minPostIntervalMs > 0L) {
+        val lastAt = communityDao.getLastCommentTimestamp(userId) ?: 0L
+        val elapsed = System.currentTimeMillis() - lastAt
+        if (lastAt > 0L && elapsed < minPostIntervalMs) {
+          val waitSec = ((minPostIntervalMs - elapsed) / 1000L).coerceAtLeast(1L)
+          error("Please wait ${waitSec}s before posting another comment")
+        }
+      }
       val comment =
         CommentEntity(
           id = UUID.randomUUID().toString(),

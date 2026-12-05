@@ -24,7 +24,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,13 +60,6 @@ import com.example.ui.components.AnimePosterCard
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ErrorRetryCard
 import com.example.ui.components.ShimmerBox
-import com.example.ui.theme.AnimoraBrandViolet
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElevatedNight
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SurfaceGlass
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,6 +72,7 @@ fun SearchScreen(
 ) {
   val strings = LocalAnimoraStrings.current
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
   var showFilters by remember { mutableStateOf(false) }
   val gridState = rememberLazyGridState()
 
@@ -116,7 +113,9 @@ fun SearchScreen(
         onValueChange = viewModel::updateQuery,
         modifier = Modifier.weight(1f).testTag("search_query_input"),
         placeholder = { Text(strings.quickSearchHint, maxLines = 1) },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ElectricBlue) },
+        leadingIcon = {
+          Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
         trailingIcon = {
           if (state.filter.query.isNotEmpty()) {
             IconButton(onClick = { viewModel.updateQuery("") }) {
@@ -134,8 +133,50 @@ fun SearchScreen(
         Icon(
           Icons.Rounded.FilterList,
           contentDescription = strings.filterTitle,
-          tint = if (showFilters || hasActiveFilter) ElectricBlue else TextPrimary,
+          tint =
+            if (showFilters || hasActiveFilter) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onBackground,
         )
+      }
+    }
+
+    // Search History Quick Suggestions when query is empty
+    if (state.filter.query.isBlank() && searchHistory.isNotEmpty()) {
+      Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = strings.searchHistoryTitle,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          TextButton(onClick = viewModel::clearSearchHistory) {
+            Text(strings.clearSearchHistoryAction, style = MaterialTheme.typography.labelMedium)
+          }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          items(searchHistory, key = { it }) { query ->
+            InputChip(
+              selected = false,
+              onClick = { viewModel.selectHistoryQuery(query) },
+              label = { Text(query) },
+              leadingIcon = {
+                Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp))
+              },
+              trailingIcon = {
+                IconButton(
+                  onClick = { viewModel.deleteHistoryQuery(query) },
+                  modifier = Modifier.size(18.dp),
+                ) {
+                  Icon(Icons.Rounded.Close, contentDescription = "Delete", modifier = Modifier.size(14.dp))
+                }
+              },
+            )
+          }
+        }
       }
     }
 
@@ -155,17 +196,17 @@ fun SearchScreen(
             label = { Text(sort.name.lowercase().replaceFirstChar { it.uppercase() }) },
             colors =
               FilterChipDefaults.filterChipColors(
-                selectedContainerColor = AnimoraBrandViolet,
-                selectedLabelColor = TextPrimary,
-                containerColor = SurfaceGlass,
-                labelColor = TextSecondary,
+                selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
               ),
           )
         }
       }
       if (hasActiveFilter) {
         TextButton(onClick = viewModel::resetFilters) {
-          Text(strings.resetFilters, color = ElectricBlue)
+          Text(strings.resetFilters, color = MaterialTheme.colorScheme.primary)
         }
       }
     }
@@ -174,7 +215,7 @@ fun SearchScreen(
       Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         shape = RoundedCornerShape(16.dp),
-        color = ElevatedNight,
+        color = MaterialTheme.colorScheme.surfaceVariant,
       ) {
         Column(
           modifier = Modifier.padding(14.dp),
@@ -344,7 +385,10 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.Center,
               ) {
-                CircularProgressIndicator(color = ElectricBlue, modifier = Modifier.size(28.dp))
+                CircularProgressIndicator(
+                  color = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(28.dp),
+                )
               }
             }
           }

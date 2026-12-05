@@ -1,0 +1,203 @@
+ANIMORA — ADMIN PANEL OVERHAUL, ANIME LOADING SPEED OPTIMIZATION & APP PERFORMANCE ENGINEERING
+
+PROJECT RULES
+Work directly on the existing ANIMORA project and its current codebase. Do not rebuild the app from scratch, do not remove existing features, and do not replace working systems with mock implementations. First inspect the architecture and the relevant files, then implement the improvements. Preserve existing navigation, data models, authentication, streaming infrastructure, downloads, community features, and user-facing functionality unless a specific change is required and safely implemented.
+
+1. AUDIT THE EXISTING PROJECT
+Inspect the current project, including:
+- Anime detail screen and its ViewModel.
+- Catalog repositories and AniList/Jikan API integrations.
+- Room database, cache strategy, and data models.
+- Image-loading pipeline and Compose recomposition behavior.
+- Navigation and screen-loading transitions.
+- Admin screens, AdminViewModel, repositories, and authorization.
+- Episode, season, and video-source management.
+- Existing APK build configuration.
+
+Identify the real causes of slow anime-detail navigation and general loading delays. Do not guess, add redundant caching, or claim performance improvements without validating the implementation. Keep the existing architecture where possible.
+
+2. MAKE ANIME DETAIL OPEN QUICKLY
+Implement a cache-first, progressive-loading detail experience:
+- Navigate to the detail screen immediately without waiting for network requests.
+- Render locally cached detail data immediately when available.
+- Fetch updated data in the background and update the UI progressively.
+- Use stale-while-revalidate behavior: cached data remains visible while refreshing.
+- Avoid blank screens and unnecessary full-screen loading spinners.
+- Show loading placeholders only for sections whose data is not yet available.
+- Deduplicate simultaneous requests for the same anime.
+- Cancel or avoid unnecessary requests when the user leaves a screen, where appropriate.
+- Fetch independent detail sections concurrently when safe and beneficial.
+- Avoid blocking the main thread.
+- Prevent repeated network calls caused by Compose recompositions.
+- Use lifecycle-aware state collection and structured coroutine cancellation.
+- Preserve valid cached content if a request fails; show a clear, unobtrusive error and retry action.
+- Cache detail data and related information appropriately using the existing Room/cache infrastructure.
+- Ensure cache expiry and refresh logic are sensible, without unnecessarily invalidating useful data.
+- Optimize images and thumbnails, use appropriate sizes, and avoid loading large images unnecessarily.
+- Keep navigation transitions smooth.
+
+3. IMPROVE GENERAL APP SPEED
+Investigate and optimize:
+- Cold startup and initial screen loading.
+- Home page data loading.
+- Search requests, debounce, pagination, and result caching.
+- Room queries and indexes where justified.
+- Image loading, memory use, and caching.
+- Compose recompositions and expensive UI work.
+- Network retries, timeouts, and request handling.
+- Avoid duplicate API requests.
+- Background work and coroutine usage.
+- UI responsiveness during data loading.
+
+Do not make up speed metrics or claim that the app is faster unless performance has actually been measured. Keep the app functional on lower-end Android devices and unstable connections.
+
+4. REDESIGN THE ADMIN PANEL — ARABIC-FIRST
+Transform the existing administration area into a polished, professional, modern Arabic RTL admin interface. All admin labels, navigation, actions, forms, status messages, confirmations, and empty/error states should be in clear Arabic. Ensure RTL layout is correct and consistent.
+
+Use a premium, clean, dark-themed design that fits ANIMORA. Avoid clutter. Make the admin area responsive, easy to navigate, and visually consistent. Keep admin-only access enforced securely; UI hiding alone is not authorization.
+
+5. ADMIN DASHBOARD
+Create a useful dashboard using real available data:
+- Total anime.
+- Total seasons and episodes.
+- Total configured sources.
+- Active/inactive sources.
+- User count, when safely and reliably available.
+- Pending moderation/report counts.
+- Recent administrative actions, if supported by the data model.
+- Clear loading, empty, and error states.
+
+Add prominent quick-action shortcuts:
+- Add anime.
+- Add season.
+- Add episode.
+- Add video source.
+- Manage catalog.
+- Manage sources.
+- Review reports.
+- Refresh/synchronize catalog, if the existing system supports it.
+
+Do not fabricate statistics. If a metric cannot be retrieved, handle it honestly.
+
+6. ANIME CATALOG MANAGEMENT
+Improve anime management so admins can easily find, add, edit, and organize anime:
+- Search by title and supported IDs.
+- Filter by format, year, status, and other real supported fields.
+- Show cover image, title, ID, format, season/episode information, and source count when available.
+- Provide clear actions to edit, manage seasons, manage episodes, manage sources, feature/unfeature, and delete.
+- Use confirmation dialogs for destructive actions.
+- Provide pagination or efficient loading for large catalogs.
+- Avoid duplicate anime records.
+
+7. BETTER ADD/EDIT ANIME WORKFLOW
+Create a clear Arabic form with appropriate validation:
+- Arabic or localized title, if supported.
+- English title.
+- Japanese/native title.
+- Synopsis.
+- Anime format/type.
+- Release year.
+- Season designation.
+- Release/status information, where supported.
+- Genres.
+- Studio, when available.
+- Cover image URL and banner image URL, if supported.
+- AniList ID and MyAnimeList ID, if supported.
+- Featured status.
+- Other fields that are already supported by the project’s data model.
+
+Where the existing AniList integration allows it, add a search/import workflow: search for anime, preview the result, allow admin edits, and confirm import. Detect duplicates and clearly explain the result. Do not automatically overwrite existing data without explicit confirmation.
+
+8. SEASON MANAGEMENT
+Add a dedicated, intuitive season-management workflow:
+- Choose an anime using a searchable selector instead of manually entering IDs.
+- Create, edit, and delete seasons where the data model supports seasons.
+- Display existing seasons and their episode counts.
+- Validate season numbering and avoid accidental duplicates.
+- Make it easy to move between anime, seasons, and episode management.
+- Confirm destructive actions.
+
+9. EPISODE MANAGEMENT
+Improve episode administration:
+- Choose anime from a searchable selector.
+- Choose the season from the selected anime.
+- Display the anime and season context clearly.
+- Add, edit, and delete episodes.
+- Episode number, title, description if supported, release date if supported, thumbnail, and other existing supported fields.
+- Show existing episodes in a clear list.
+- Prevent duplicate episode numbers within the relevant anime/season unless the admin explicitly chooses a supported update operation.
+- Provide a convenient way to manage sources for each episode.
+- Avoid requiring admins to manually type internal anime IDs when selectors can be used.
+
+10. BULK EPISODE CREATION
+Where compatible with the existing schema, add a bulk episode-creation tool:
+- Select anime and season.
+- Enter a start and end episode number.
+- Preview the episode records before saving.
+- Optionally apply a naming pattern or shared metadata supported by the existing fields.
+- Detect existing episode numbers.
+- Offer safe options to skip duplicates or explicitly update existing records.
+- Show a clear confirmation before creating the batch.
+- Report success/failure for each operation.
+- Do not silently overwrite records.
+
+11. VIDEO-SOURCE MANAGEMENT
+Improve source management in Arabic:
+- Select anime and episode through selectors.
+- Add, edit, disable, enable, delete, and reorder sources.
+- Source type, URL or authorized embed reference, language, subtitle language, quality, priority, and primary-source selection.
+- Intro/outro timestamps where supported.
+- Display source status and useful validation errors.
+- Validate URL/type compatibility where possible.
+- Clearly distinguish enabled and disabled sources.
+- Provide safe confirmation for deletion.
+- Do not implement unauthorized scraping, access-control bypasses, or circumvention of streaming providers. Only support sources the operator is authorized to use.
+
+12. ADMIN SEARCH, FILTERS, AND USABILITY
+Add a unified admin search or sensible search tools for catalog, episodes, and sources.
+- Useful filters.
+- Clear Arabic empty states.
+- Consistent Arabic error and success messages.
+- Loading indicators that do not block the entire panel unnecessarily.
+- Confirmations for destructive actions.
+- Avoid excessive nested dialogs.
+- Keep admin workflows efficient on Android-sized screens.
+- Preserve accessibility, text readability, and touch-target sizes.
+
+13. SECURITY, DATA INTEGRITY, AND DATABASE CHANGES
+- Preserve and strengthen existing admin authorization.
+- Ensure privileged operations are protected by secure backend policies, not only client-side role checks.
+- Avoid exposing secrets in the client.
+- Use safe database migrations for any schema change.
+- Preserve existing user data.
+- Validate inputs.
+- Handle errors and network failures.
+- Do not create duplicate or inconsistent records.
+- Use transactions for multi-record operations when appropriate.
+- Do not remove or weaken existing RLS policies.
+
+14. TEST AND BUILD
+After implementing:
+- Compile the project and resolve build errors.
+- Run relevant tests available in the project.
+- Verify navigation and state handling for detail loading.
+- Verify cached and uncached detail behavior.
+- Verify failure/offline states.
+- Verify admin role checks.
+- Verify anime, season, episode, bulk episode, and source workflows.
+- Verify RTL Arabic layouts.
+- Verify existing app features have not been accidentally removed.
+- Produce a new APK if the project build environment supports it.
+
+15. FINAL REPORT
+Provide an accurate report in Arabic:
+- What was changed.
+- Which files were changed.
+- Which performance problems were diagnosed and what was actually fixed.
+- Admin features implemented.
+- Database migrations, if any.
+- Tests and build results.
+- APK path if generated.
+- Any remaining issues or features that could not be verified.
+
+IMPORTANT: Do not stop after merely proposing changes or generating a mockup. Implement changes in the existing project. Do not falsely claim that code was compiled, tests were run, or device performance was measured if these actions were not performed.

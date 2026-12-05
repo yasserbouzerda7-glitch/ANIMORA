@@ -47,6 +47,9 @@ data class AnimeSummary(
   val popularity: Int,
   val studio: String?,
   val isFeatured: Boolean = false,
+  val trailerUrl: String? = null,
+  val trailerSite: String? = null,
+  val trailerThumbnailUrl: String? = null,
 )
 
 data class CharacterInfo(
@@ -91,13 +94,26 @@ data class ContinueWatchingItem(
 ) {
   val progressFraction: Float
     get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+  val remainingMs: Long
+    get() = if (durationMs > positionMs) durationMs - positionMs else 0L
+}
+
+private fun resolveTrailerUrl(site: String?, id: String?): String? {
+  val cleanId = id?.trim()?.takeIf { it.isNotBlank() } ?: return null
+  return when (site?.lowercase()) {
+    "youtube" -> "https://www.youtube.com/watch?v=$cleanId"
+    "dailymotion" -> "https://www.dailymotion.com/video/$cleanId"
+    else -> null
+  }
 }
 
 fun AniListMedia.toSummary(isFeatured: Boolean = false): AnimeSummary {
-  val bestTitle = title?.english?.takeIf { it.isNotBlank() }
-    ?: title?.romaji?.takeIf { it.isNotBlank() }
-    ?: title?.native
-    ?: "Anime #$id"
+  val bestTitle =
+    title?.english?.takeIf { it.isNotBlank() }
+      ?: title?.romaji?.takeIf { it.isNotBlank() }
+      ?: title?.native
+      ?: "Anime #$id"
   val cleanSynopsis =
     description
       ?.replace(Regex("<[^>]*>"), "")
@@ -124,10 +140,18 @@ fun AniListMedia.toSummary(isFeatured: Boolean = false): AnimeSummary {
     popularity = popularity ?: 0,
     studio = studios?.nodes?.firstOrNull()?.name,
     isFeatured = isFeatured,
+    trailerUrl = resolveTrailerUrl(trailer?.site, trailer?.id),
+    trailerSite = trailer?.site,
+    trailerThumbnailUrl = trailer?.thumbnail,
   )
 }
 
-fun AnimeSummary.toEntity(existingFeatured: Boolean = isFeatured): AnimeEntity =
+fun AnimeSummary.toEntity(
+  existingFeatured: Boolean = isFeatured,
+  existingTrailerUrl: String? = null,
+  existingTrailerSite: String? = null,
+  existingTrailerThumb: String? = null,
+): AnimeEntity =
   AnimeEntity(
     id = id,
     malId = malId,
@@ -148,6 +172,10 @@ fun AnimeSummary.toEntity(existingFeatured: Boolean = isFeatured): AnimeEntity =
     studio = studio,
     isFeatured = existingFeatured,
     updatedAt = System.currentTimeMillis(),
+    lastSyncedAt = System.currentTimeMillis(),
+    trailerUrl = trailerUrl ?: existingTrailerUrl,
+    trailerSite = trailerSite ?: existingTrailerSite,
+    trailerThumbnailUrl = trailerThumbnailUrl ?: existingTrailerThumb,
   )
 
 fun AnimeEntity.toSummary(): AnimeSummary =
@@ -169,4 +197,7 @@ fun AnimeEntity.toSummary(): AnimeSummary =
     popularity = popularity,
     studio = studio,
     isFeatured = isFeatured,
+    trailerUrl = trailerUrl,
+    trailerSite = trailerSite,
+    trailerThumbnailUrl = trailerThumbnailUrl,
   )

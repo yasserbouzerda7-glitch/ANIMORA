@@ -16,14 +16,17 @@ class ConnectivityObserver(context: Context) {
   private val _isOnline = MutableStateFlow(checkCurrentConnectivity())
   val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
+  private val _isUnmeteredWifi = MutableStateFlow(checkUnmeteredWifi())
+  val isUnmeteredWifi: StateFlow<Boolean> = _isUnmeteredWifi.asStateFlow()
+
   private val callback =
     object : ConnectivityManager.NetworkCallback() {
       override fun onAvailable(network: Network) {
-        _isOnline.value = checkCurrentConnectivity()
+        updateState()
       }
 
       override fun onLost(network: Network) {
-        _isOnline.value = checkCurrentConnectivity()
+        updateState()
       }
 
       override fun onCapabilitiesChanged(
@@ -32,6 +35,9 @@ class ConnectivityObserver(context: Context) {
       ) {
         _isOnline.value =
           networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        _isUnmeteredWifi.value =
+          networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
       }
     }
 
@@ -44,14 +50,25 @@ class ConnectivityObserver(context: Context) {
   }
 
   fun refresh(): Boolean {
-    val online = checkCurrentConnectivity()
-    _isOnline.value = online
-    return online
+    updateState()
+    return _isOnline.value
+  }
+
+  private fun updateState() {
+    _isOnline.value = checkCurrentConnectivity()
+    _isUnmeteredWifi.value = checkUnmeteredWifi()
   }
 
   private fun checkCurrentConnectivity(): Boolean {
     val network = connectivityManager.activeNetwork ?: return false
     val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+  }
+
+  private fun checkUnmeteredWifi(): Boolean {
+    val network = connectivityManager.activeNetwork ?: return false
+    val caps = connectivityManager.getNetworkCapabilities(network) ?: return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
   }
 }

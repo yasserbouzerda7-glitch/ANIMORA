@@ -1,0 +1,180 @@
+ANIMORA — COMPLETE QUALITY, EPISODE HEALTH REPORTING, UI PERFORMANCE & ADMIN IMPROVEMENT
+====================================================================================
+
+IMPORTANT
+Work on the EXISTING ANIMORA project and its existing source code. Do not rebuild from scratch, replace the entire project, or remove existing features. Inspect the current architecture and implement these improvements safely. Preserve authentication, catalog, search, player, downloads, favorites, community, admin, database, and existing provider integrations.
+
+GOALS
+1. Improve the episode-list UI and organization.
+2. Add reliable episode/source health reporting so the admin can see which episode sources are failing.
+3. Improve playback integration and error handling for documented, authorized sources.
+4. Make the app interface feel extremely smooth and responsive, aiming for the fluid visual feel associated with high-refresh-rate displays (up to 144 Hz where the device supports it), without displaying FPS counters, performance labels, debug text, or claiming that the app runs at 144 FPS.
+5. Reduce minor UI lag, jank, unnecessary recompositions, and loading delays.
+6. Modernize the admin area in Arabic-first RTL.
+
+PART A — AUDIT BEFORE IMPLEMENTING
+Inspect the existing app architecture, Compose screens, navigation, ViewModels, repositories, Room database, Media3 player, WebView embed handling, streaming source records, admin tools, and build configuration.
+Identify real bottlenecks. Do not invent measurements. Use profiling or logs if available; report what was actually measured.
+
+PART B — EPISODE LIST UX
+Redesign the episode-list presentation while retaining project design consistency:
+- Clear season selector and episode numbering.
+- Episode cards/rows with title, episode number, thumbnail, and availability indicators only when grounded in real data.
+- Sub/Dub selection when the provider actually offers it.
+- Source/server selection only when valid sources are returned and authorized.
+- Search/filter within long episode lists, if appropriate.
+- Sorting and season navigation.
+- Skeleton/loading placeholders rather than blocking full-screen spinners.
+- Empty, unavailable, and error states in Arabic.
+- Stable keys for Compose lazy lists.
+- Use LazyColumn/LazyRow efficiently; avoid rendering long lists as eager Column contents.
+- Preserve scroll position when navigating to the player and back.
+- Avoid duplicate requests and repeated state resets.
+- Do not label an episode “working” merely because its metadata exists.
+
+PART C — PLAYBACK & EMBED COMPATIBILITY
+- Audit the episode tap handler, navigation arguments, PlayerScreen, PlayerViewModel, repositories, and player initialization.
+- Verify the API documentation and real response schema before assuming any route, field, or behavior.
+- For lawful, documented embeds, use a suitable WebView or documented player mechanism, with safe navigation and security restrictions.
+- Do not assume an iframe/embed page is a direct MP4 or HLS URL.
+- Do not reverse-engineer protected streams, bypass DRM, evade anti-bot systems, or scrape unauthorized sources.
+- Media3 should be used for media URLs and formats that it supports and that the provider/rights holder permits.
+- Show clear Arabic playback errors, retry actions, and source switching when valid alternatives exist.
+- Ensure loading ends on both success and failure.
+- Keep current player and providers intact; new integrations should be optional and isolated.
+
+PART D — EPISODE SOURCE HEALTH REPORTING
+Create an episode/source health-report system in the admin area, with the following requirements:
+
+1. HEALTH STATES
+Use distinct states such as:
+- Untested
+- Pending test
+- Accessible / test succeeded
+- Failed
+- Temporarily unavailable
+- Unsupported
+- Last test timed out
+
+These statuses must represent actual tests or user reports, not fabricated availability.
+
+2. TEST METHOD
+- Test only sources and endpoints the app is authorized to access.
+- Use documented testing behavior and safe checks.
+- If testing an embed page, a successful HTTP response alone must not be presented as proof that video playback works.
+- Where possible and permitted, test the documented player/page availability and basic initialization. Clearly distinguish “embed page reachable” from “video playback verified.”
+- Do not bypass access restrictions, DRM, anti-bot protections, or scrape hidden video URLs.
+- Avoid repeated automated tests that burden external services.
+- Add rate limits, cooldowns, and a sensible test schedule.
+- Keep the timeout configurable within reasonable limits.
+- Use reliable failure categorization (network error, timeout, HTTP error, unavailable embed, unsupported content, test inconclusive).
+
+3. ADMIN REPORTS
+Add an Arabic-first RTL admin section called something like “تقارير الحلقات والمصادر”.
+Provide:
+- Anime title and ID
+- Season and episode number
+- Provider/source name
+- Server/source identifier if available
+- Track (SUB/DUB) if available
+- Health state
+- Last test time
+- Failure category and safe error details
+- Test button
+- Retry button with cooldown
+- Report issue button, if user feedback is supported
+- Filter by failing, untested, recent, anime, season, provider
+- Sort by most recent test and failures
+- Summary totals, based only on recorded data
+- Export report if feasible without introducing unsafe permissions or dependencies
+- Clear details of whether the status is based on an automated check, a user report, or both.
+
+4. USER REPORTS
+If user-submitted reports are added:
+- Do not let a single report instantly mark a source as definitively broken.
+- Store report timestamps and source/episode identifiers.
+- Prevent abuse with validation, rate limits, and duplicate reporting controls where feasible.
+- Allow admins to review and dismiss reports.
+- Aggregate multiple reports cautiously.
+- Never expose personal data from reporters in public UI.
+- Provide a simple user-facing option to report “الحلقة لا تعمل” only where it is supported by existing architecture.
+
+5. DATABASE
+- Inspect the existing schema and implement safe migrations if needed.
+- Do not drop or overwrite existing tables or user data.
+- Design a separate health-report model/table if appropriate.
+- Keep source identifiers stable.
+- Use timestamps consistently.
+- Store only data necessary for diagnosis.
+- Secure admin operations with existing server-side authorization and Row Level Security if Supabase is used.
+- Do not rely solely on client-side admin role checks.
+- Do not place secrets in Android code.
+
+PART E — ADMIN PANEL OVERHAUL
+Modernize the admin area in Arabic-first RTL:
+- Clear navigation and concise labels.
+- Dashboard: number of anime, episodes, sources, pending reports, recently failed checks, and recent actions, only using real data.
+- Episode/source health reports accessible from a prominent section.
+- Manage anime, seasons, episodes, and sources using selectors rather than manually typing IDs wherever feasible.
+- Bulk episode entry and preview if supported by the existing data model.
+- Safe edit/delete flows with confirmation.
+- Search and filters.
+- Admin logs for consequential actions if the existing system supports them.
+- Good loading, success, and error feedback.
+- Responsive layouts.
+- Preserve existing functionality and permissions.
+
+PART F — UI SMOOTHNESS / HIGH REFRESH RATE FEEL
+Aim for a visually smooth, responsive experience on devices with high-refresh-rate screens (up to 144 Hz if hardware, OS, and app rendering allow). Do not promise a fixed 144 FPS. Do not display FPS, refresh-rate counters, debug overlays, or text advertising performance.
+
+Audit and improve:
+- Unnecessary Compose recompositions and state scope.
+- Lazy-list stability and keys.
+- Avoid heavy work on the main thread.
+- Avoid synchronous network and database work on the main thread.
+- Avoid loading large images without appropriate caching, sizing, and placeholders.
+- Avoid excessive nested animations, expensive blur, shadows, or graphics layers.
+- Use appropriate Compose animation APIs and keep transitions short, subtle, and interruptible.
+- Use derived state and remember where appropriate, without overusing them.
+- Keep UI state stable and avoid creating new large objects on every recomposition.
+- Use efficient image loading and cache policies, if already available or add a suitable dependency only after inspecting project conventions.
+- Use background dispatchers for I/O and computation.
+- Optimize navigation transitions and scroll behavior.
+- Reduce layout shifts and avoid blocking content while refreshing.
+- Respect device accessibility settings, reduced motion where appropriate, and system refresh-rate limits.
+- Profile with Android Studio tools or available tracing, if possible. Do not fabricate benchmark numbers.
+- Ensure performance changes do not cause visual glitches, lost state, or excessive battery/network usage.
+
+PART G — LOCALIZATION & VISUAL QUALITY
+- Arabic-first UI for newly added admin/report features.
+- Correct RTL layouts and alignment.
+- Consistent typography and icon sizing.
+- Keep labels concise and polished.
+- Avoid visible debug text and FPS claims.
+- Preserve the overall ANIMORA visual identity.
+
+PART H — TESTS & VALIDATION
+Test or inspect:
+- Episode list navigation to player.
+- Season switching and scroll preservation.
+- Valid, unavailable, and untested source states.
+- Health report creation, filtering, and admin review.
+- Rate limits and cooldown behavior.
+- Offline/network error behavior.
+- Admin authorization and database security.
+- Existing app functions and regressions.
+- Performance profiling, if available.
+Run build/tests only if the environment supports them. Report honestly what was actually run. Do not claim that playback, health tests, or 144 FPS were verified unless they were actually tested.
+
+DELIVERABLE
+Implement changes in the existing ANIMORA project. At completion provide:
+1. Root causes or bottlenecks found (evidence-based).
+2. Files changed.
+3. Episode-list improvements.
+4. Health reporting implementation and how the admin uses it.
+5. UI performance changes.
+6. Build/test/profiling results.
+7. Limitations and any remaining work.
+8. Safe rollback guidance if necessary.
+
+Do not create fake health statuses, fake benchmark numbers, fake sources, or claim unverified video playback success.

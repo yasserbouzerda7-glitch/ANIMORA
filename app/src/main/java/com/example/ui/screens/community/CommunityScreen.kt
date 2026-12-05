@@ -1,6 +1,7 @@
 package com.example.ui.screens.community
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,12 +19,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -36,7 +39,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -56,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,15 +66,7 @@ import coil.compose.AsyncImage
 import com.example.core.i18n.LocalAnimoraStrings
 import com.example.data.local.CommentEntity
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.theme.AnimoraBrandViolet
 import com.example.ui.theme.CrimsonError
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElevatedNight
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.SurfaceGlass
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun CommunityScreen(
@@ -87,10 +82,13 @@ fun CommunityScreen(
   val feedItems by viewModel.feedItems.collectAsStateWithLifecycle()
   val animePool by viewModel.cachedAnime.collectAsStateWithLifecycle()
   val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+  val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+  val sortMode by viewModel.sortMode.collectAsStateWithLifecycle()
 
   val snackbarHostState = remember { SnackbarHostState() }
   var myPostsOnly by remember { mutableStateOf(false) }
   var postText by remember { mutableStateOf("") }
+  var episodeNumberText by remember { mutableStateOf("") }
   var postSpoiler by remember { mutableStateOf(false) }
   var selectedAnimeId by remember { mutableLongStateOf(0L) }
   var replyingTo by remember { mutableStateOf<CommentEntity?>(null) }
@@ -117,11 +115,13 @@ fun CommunityScreen(
       feedItems
     }
 
-  Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
+  Column(
+    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
+  ) {
     SnackbarHost(snackbarHostState)
 
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -129,25 +129,63 @@ fun CommunityScreen(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Icon(Icons.Rounded.Forum, contentDescription = null, tint = AnimoraBrandViolet)
+        Icon(Icons.Rounded.Forum, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(
           text = strings.communityFeedTitle,
           style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-          color = TextPrimary,
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+      }
+    }
+
+    OutlinedTextField(
+      value = searchQuery,
+      onValueChange = viewModel::updateSearchQuery,
+      placeholder = { Text(strings.communitySearchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+      leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+      trailingIcon = {
+        if (searchQuery.isNotEmpty()) {
+          IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+            Icon(Icons.Rounded.Close, contentDescription = strings.cancelButton)
+          }
+        }
+      },
+      singleLine = true,
+      shape = RoundedCornerShape(14.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("community_search_input"),
+    )
+
+    LazyRow(
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      item {
+        FilterChip(
+          selected = sortMode == CommunitySortMode.LATEST,
+          onClick = { viewModel.setSortMode(CommunitySortMode.LATEST) },
+          label = { Text(strings.communitySortLatest) },
+        )
+      }
+      item {
+        FilterChip(
+          selected = sortMode == CommunitySortMode.MOST_LIKED,
+          onClick = { viewModel.setSortMode(CommunitySortMode.MOST_LIKED) },
+          label = { Text(strings.communitySortMostLiked) },
         )
       }
       if (currentUserId != null) {
-        FilterChip(
-          selected = myPostsOnly,
-          onClick = { myPostsOnly = !myPostsOnly },
-          label = { Text(strings.navAccount) },
-          colors =
-            FilterChipDefaults.filterChipColors(
-              selectedContainerColor = AnimoraBrandViolet,
-              selectedLabelColor = TextPrimary,
-              containerColor = SurfaceGlass,
-            ),
-        )
+        item {
+          FilterChip(
+            selected = myPostsOnly,
+            onClick = { myPostsOnly = !myPostsOnly },
+            label = { Text(strings.communityMyPosts) },
+            colors =
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+          )
+        }
       }
     }
 
@@ -160,19 +198,19 @@ fun CommunityScreen(
       item {
         if (currentUserId == null) {
           Surface(
-            color = ElevatedNight,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, SurfaceBorder),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
               modifier = Modifier.padding(16.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              Text(strings.signInRequired, color = TextSecondary)
+              Text(strings.signInRequired, color = MaterialTheme.colorScheme.onSurfaceVariant)
               Button(
                 onClick = onRequireAuth,
-                colors = ButtonDefaults.buttonColors(containerColor = AnimoraBrandViolet),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
               ) {
                 Text(strings.continueWithGoogle)
               }
@@ -180,18 +218,26 @@ fun CommunityScreen(
           }
         } else {
           Surface(
-            color = ElevatedNight,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, SurfaceBorder),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
               modifier = Modifier.padding(14.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              Text(strings.newDiscussionLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+              Text(
+                strings.newDiscussionLabel,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
               if (animePool.isNotEmpty()) {
-                Text(strings.selectAnimeLabel, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(
+                  strings.selectAnimeLabel,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   items(animePool.take(15), key = { it.id }) { anime ->
                     FilterChip(
@@ -202,6 +248,14 @@ fun CommunityScreen(
                   }
                 }
               }
+              OutlinedTextField(
+                value = episodeNumberText,
+                onValueChange = { input -> episodeNumberText = input.filter { it.isDigit() }.take(4) },
+                label = { Text(strings.optionalEpisodeLabel) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().testTag("community_episode_input"),
+              )
               OutlinedTextField(
                 value = postText,
                 onValueChange = { postText = it },
@@ -223,12 +277,19 @@ fun CommunityScreen(
                     val targetAnimeId =
                       if (selectedAnimeId != 0L) selectedAnimeId else animePool.firstOrNull()?.id ?: 1L
                     if (postText.isNotBlank()) {
-                      viewModel.publishPost(currentUserId, targetAnimeId, postText, postSpoiler)
+                      viewModel.publishPost(
+                        userId = currentUserId,
+                        animeId = targetAnimeId,
+                        content = postText,
+                        isSpoiler = postSpoiler,
+                        episodeNumber = episodeNumberText.toIntOrNull()?.takeIf { it > 0 },
+                      )
                       postText = ""
+                      episodeNumberText = ""
                       postSpoiler = false
                     }
                   },
-                  colors = ButtonDefaults.buttonColors(containerColor = AnimoraBrandViolet),
+                  colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                   modifier = Modifier.testTag("community_post_submit"),
                 ) {
                   Text(strings.postComment)
@@ -292,6 +353,7 @@ fun CommunityScreen(
                 animeId = replyingTo!!.animeId,
                 content = replyText,
                 isSpoiler = false,
+                episodeNumber = replyingTo!!.episodeNumber,
                 parentCommentId = replyingTo!!.id,
               )
               replyText = ""
@@ -359,8 +421,8 @@ private fun CommunityFeedCard(
 
   Surface(
     shape = RoundedCornerShape(18.dp),
-    color = ElevatedNight,
-    border = BorderStroke(1.dp, SurfaceBorder),
+    color = MaterialTheme.colorScheme.surfaceVariant,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -382,21 +444,52 @@ private fun CommunityFeedCard(
               modifier = Modifier.size(38.dp).clip(CircleShape),
             )
           } else {
-            Surface(modifier = Modifier.size(38.dp), shape = CircleShape, color = RoyalViolet) {
-              Icon(Icons.Rounded.Person, contentDescription = comment.username, modifier = Modifier.padding(8.dp))
+            Surface(
+              modifier = Modifier.size(38.dp),
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+              Icon(
+                Icons.Rounded.Person,
+                contentDescription = comment.username,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(8.dp),
+              )
             }
           }
           Column {
-            Text(comment.username, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            if (post.anime != null) {
-              Text(
-                text = post.anime.title,
-                style = MaterialTheme.typography.labelSmall,
-                color = ElectricBlue,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable(onClick = onOpenAnime),
-              )
+            Text(
+              comment.username,
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              if (post.anime != null) {
+                Text(
+                  text = post.anime.title,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.secondary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.clickable(onClick = onOpenAnime),
+                )
+              }
+              if (comment.episodeNumber != null && comment.episodeNumber > 0) {
+                Surface(
+                  shape = RoundedCornerShape(6.dp),
+                  color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                ) {
+                  Text(
+                    text = "${strings.episodeNumberLabel} ${comment.episodeNumber}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                  )
+                }
+              }
             }
           }
         }
@@ -423,12 +516,20 @@ private fun CommunityFeedCard(
             Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = CrimsonError)
             Column {
               Text(strings.spoilerWarning, style = MaterialTheme.typography.labelLarge, color = CrimsonError)
-              Text(strings.tapToReveal, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+              Text(
+                strings.tapToReveal,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             }
           }
         }
       } else {
-        Text(comment.content, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        Text(
+          comment.content,
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
       }
 
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -440,22 +541,40 @@ private fun CommunityFeedCard(
           Icon(
             Icons.Rounded.ThumbUp,
             contentDescription = null,
-            tint = if (isLiked) ElectricBlue else TextSecondary,
+            tint = if (isLiked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
           )
-          Text(comment.likesCount.toString(), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+          Text(
+            comment.likesCount.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         Row(
           modifier = Modifier.clickable { onReply(comment) }.padding(vertical = 4.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = strings.replyAction, tint = TextSecondary, modifier = Modifier.size(18.dp))
-          Text(strings.replyAction, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+          Icon(
+            Icons.AutoMirrored.Rounded.Reply,
+            contentDescription = strings.replyAction,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+          )
+          Text(
+            strings.replyAction,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         Spacer(modifier = Modifier.weight(1f))
         IconButton(onClick = { onReport(comment) }, modifier = Modifier.size(32.dp)) {
-          Icon(Icons.Rounded.Flag, contentDescription = strings.reportComment, tint = TextSecondary, modifier = Modifier.size(16.dp))
+          Icon(
+            Icons.Rounded.Flag,
+            contentDescription = strings.reportComment,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+          )
         }
       }
 
@@ -467,7 +586,7 @@ private fun CommunityFeedCard(
           post.replies.forEach { reply ->
             Surface(
               shape = RoundedCornerShape(12.dp),
-              color = SurfaceGlass,
+              color = MaterialTheme.colorScheme.surface,
               modifier = Modifier.fillMaxWidth(),
             ) {
               Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -479,16 +598,25 @@ private fun CommunityFeedCard(
                   Text(
                     text = reply.username,
                     style = MaterialTheme.typography.labelLarge,
-                    color = ElectricBlue,
+                    color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.clickable { onOpenUser(reply.userId) },
                   )
                   if (currentUserId == reply.userId || isAdmin) {
                     IconButton(onClick = { onDelete(reply.id) }, modifier = Modifier.size(28.dp)) {
-                      Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteComment, tint = CrimsonError, modifier = Modifier.size(16.dp))
+                      Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = strings.deleteComment,
+                        tint = CrimsonError,
+                        modifier = Modifier.size(16.dp),
+                      )
                     }
                   }
                 }
-                Text(reply.content, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                Text(
+                  reply.content,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
               }
             }
           }

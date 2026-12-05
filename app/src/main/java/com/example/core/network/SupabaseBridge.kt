@@ -20,6 +20,7 @@ data class SupabaseGoogleSession(
   val displayName: String,
   val avatarUrl: String?,
   val googleSub: String?,
+  val emailConfirmed: Boolean = true,
 )
 
 data class SupabaseRemoteProfile(
@@ -28,7 +29,13 @@ data class SupabaseRemoteProfile(
   val bio: String,
   val avatarUrl: String?,
   val role: String,
+  val accountStatus: String = "ACTIVE",
 )
+
+sealed interface SupabaseEmailSignUpResponse {
+  data class Authenticated(val session: SupabaseGoogleSession) : SupabaseEmailSignUpResponse
+  data class ConfirmationRequired(val email: String, val userId: String?) : SupabaseEmailSignUpResponse
+}
 
 class SupabaseHttpException(val statusCode: Int, message: String) : IllegalStateException(message)
 
@@ -67,6 +74,172 @@ class SupabaseBridge(
     }
     return uriBuilder.build().toString()
   }
+
+  suspend fun signUpWithEmail(
+    email: String,
+    password: String,
+    username: String,
+    redirectTo: String = REDIRECT_URI,
+  ): Result<SupabaseEmailSignUpResponse> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val bodyJson =
+          JSONObject().apply {
+            put("email", email.trim())
+            put("password", password)
+            put("data", JSONObject().apply { put("full_name", username.trim()) })
+          }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/auth/v1/signup?redirect_to=${Uri.encode(redirectTo)}")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Content-Type", "application/json")
+            .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          val text = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(
+              res.code,
+              extractSupabaseError(text, "Sign up failed (${res.code})"),
+            )
+          }
+          val obj = JSONObject(text)
+          val token = obj.optString("access_token")
+          if (token.isNotBlank()) {
+            SupabaseEmailSignUpResponse.Authenticated(parseAuthSessionResponse(obj, null))
+          } else {
+            val uid = obj.optString("id").ifBlank { obj.optJSONObject("user")?.optString("id") }
+            SupabaseEmailSignUpResponse.ConfirmationRequired(email = email.trim(), userId = uid)
+          }
+        }
+      }
+    }
+
+  suspend fun signInWithEmail(email: String, password: String): Result<SupabaseGoogleSession> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val bodyJson =
+          JSONObject().apply {
+            put("email", email.trim())
+            put("password", password)
+          }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/auth/v1/token?grant_type=password")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Content-Type", "application/json")
+            .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          val text = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(
+              res.code,
+              extractSupabaseError(text, "Invalid email or password"),
+            )
+          }
+          parseAuthSessionResponse(JSONObject(text), fallbackToken = null)
+        }
+      }
+    }
+
+  suspend fun sendPasswordRecovery(
+    email: String,
+    redirectTo: String = REDIRECT_URI,
+  ): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val bodyJson = JSONObject().apply { put("email", email.trim()) }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/auth/v1/recover?redirect_to=${Uri.encode(redirectTo)}")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Content-Type", "application/json")
+            .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          val text = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(
+              res.code,
+              extractSupabaseError(text, "Unable to send recovery email (${res.code})"),
+            )
+          }
+        }
+      }
+    }
+
+  suspend fun resendVerificationEmail(email: String, redirectTo: String = REDIRECT_URI): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val bodyJson =
+          JSONObject().apply {
+            put("type", "signup")
+            put("email", email.trim())
+          }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/auth/v1/resend?redirect_to=${Uri.encode(redirectTo)}")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Content-Type", "application/json")
+            .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          val text = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(
+              res.code,
+              extractSupabaseError(text, "Failed to resend verification email (${res.code})"),
+            )
+          }
+        }
+      }
+    }
+
+  suspend fun updatePassword(accessToken: String, newPassword: String): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val bodyJson = JSONObject().apply { put("password", newPassword) }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/auth/v1/user")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Authorization", "Bearer $accessToken")
+            .addHeader("Content-Type", "application/json")
+            .put(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          val text = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(
+              res.code,
+              extractSupabaseError(text, "Failed to update password (${res.code})"),
+            )
+          }
+        }
+      }
+    }
 
   suspend fun exchangePkceCode(
     authCode: String,
@@ -202,8 +375,10 @@ class SupabaseBridge(
               meta.optString("full_name").ifBlank {
                 meta.optString("name").ifBlank { email.substringBefore("@") }
               },
-            avatarUrl = meta.optString("avatar_url").ifBlank { meta.optString("picture").ifBlank { null } },
+            avatarUrl =
+              meta.optString("avatar_url").ifBlank { meta.optString("picture").ifBlank { null } },
             googleSub = meta.optString("provider_id").ifBlank { meta.optString("sub").ifBlank { null } },
+            emailConfirmed = userObj.optString("email_confirmed_at").isNotBlank(),
           )
         }
       }
@@ -237,7 +412,7 @@ class SupabaseBridge(
         val reqBuilder =
           Request.Builder()
             .url(
-              "$resolvedBase/rest/v1/profiles?id=eq.${Uri.encode(userId)}&select=id,username,bio,avatar_url,role"
+              "$resolvedBase/rest/v1/profiles?id=eq.${Uri.encode(userId)}&select=id,username,bio,avatar_url,role,account_status"
             )
             .addHeader("apikey", rawSupabaseAnonKey.trim())
         applyAuthHeaderIfAvailable(reqBuilder, accessToken)
@@ -251,6 +426,7 @@ class SupabaseBridge(
             bio = row.optString("bio"),
             avatarUrl = row.optString("avatar_url").takeIf { it.isNotBlank() && it != "null" },
             role = row.optString("role").ifBlank { "USER" },
+            accountStatus = row.optString("account_status").ifBlank { "ACTIVE" },
           )
         }
       }
@@ -258,6 +434,46 @@ class SupabaseBridge(
 
   suspend fun fetchProfileRole(userId: String, accessToken: String?): Result<String?> =
     fetchProfile(userId, accessToken).map { it?.role }
+
+  suspend fun verifyAdminOnServer(userId: String, accessToken: String?): Boolean {
+    if (!isConfigured) return true
+    if (accessToken.isNullOrBlank()) return false
+    val remote = fetchProfile(userId, accessToken).getOrNull() ?: return false
+    return remote.role == "ADMIN" && remote.accountStatus == "ACTIVE"
+  }
+
+  suspend fun patchProfileAdminFields(
+    targetUserId: String,
+    role: String? = null,
+    accountStatus: String? = null,
+    accessToken: String,
+  ): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val payload =
+          JSONObject().apply {
+            if (!role.isNullOrBlank()) put("role", role)
+            if (!accountStatus.isNullOrBlank()) put("account_status", accountStatus)
+          }
+        val req =
+          Request.Builder()
+            .url("$resolvedBase/rest/v1/profiles?id=eq.${Uri.encode(targetUserId)}")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .addHeader("Authorization", "Bearer $accessToken")
+            .addHeader("Content-Type", "application/json")
+            .patch(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        client.newCall(req).execute().use { res ->
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(res.code, "Profile update rejected (${res.code})")
+          }
+        }
+      }
+    }
 
   suspend fun syncOwnProfile(
     userId: String,
@@ -307,8 +523,8 @@ class SupabaseBridge(
                 put("email", email)
                 put("avatar_url", avatarUrl ?: JSONObject.NULL)
                 put("bio", bio ?: "")
-                // Always insert as USER to satisfy strict Supabase RLS check (auth.uid() = id and role = 'USER')
                 put("role", "USER")
+                put("account_status", "ACTIVE")
               }
             val req =
               Request.Builder()
@@ -329,6 +545,32 @@ class SupabaseBridge(
           if (code !in 200..299) {
             throw SupabaseHttpException(code, "Profile insert failed ($code)")
           }
+        }
+      }
+    }
+
+  suspend fun fetchTableRows(
+    table: String,
+    queryParams: String = "select=*",
+    accessToken: String? = null,
+  ): Result<JSONArray> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val reqBuilder =
+          Request.Builder()
+            .url("$resolvedBase/rest/v1/$table?$queryParams")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+        applyAuthHeaderIfAvailable(reqBuilder, accessToken)
+        client.newCall(reqBuilder.get().build()).execute().use { res ->
+          val body = res.body?.string().orEmpty()
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(res.code, "Supabase read failed (${res.code})")
+          }
+          JSONArray(body.ifBlank { "[]" })
         }
       }
     }
@@ -355,6 +597,31 @@ class SupabaseBridge(
         client.newCall(reqBuilder.build()).execute().use { res ->
           if (!res.isSuccessful) {
             throw SupabaseHttpException(res.code, "Supabase upsert failed (${res.code})")
+          }
+        }
+      }
+    }
+
+  suspend fun deleteTableRow(
+    table: String,
+    filterQuery: String,
+    accessToken: String? = null,
+  ): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      val resolvedBase = baseUrl
+      if (!isConfigured || resolvedBase == null) {
+        return@withContext Result.failure(IllegalStateException("Supabase not configured"))
+      }
+      runCatching {
+        val reqBuilder =
+          Request.Builder()
+            .url("$resolvedBase/rest/v1/$table?$filterQuery")
+            .addHeader("apikey", rawSupabaseAnonKey.trim())
+            .delete()
+        applyAuthHeaderIfAvailable(reqBuilder, accessToken)
+        client.newCall(reqBuilder.build()).execute().use { res ->
+          if (!res.isSuccessful) {
+            throw SupabaseHttpException(res.code, "Supabase delete failed (${res.code})")
           }
         }
       }
@@ -393,8 +660,10 @@ class SupabaseBridge(
         meta.optString("full_name").ifBlank {
           meta.optString("name").ifBlank { email.substringBefore("@") }
         },
-      avatarUrl = meta.optString("avatar_url").ifBlank { meta.optString("picture").ifBlank { null } },
+      avatarUrl =
+        meta.optString("avatar_url").ifBlank { meta.optString("picture").ifBlank { null } },
       googleSub = meta.optString("provider_id").ifBlank { meta.optString("sub").ifBlank { null } },
+      emailConfirmed = true,
     )
   }
 

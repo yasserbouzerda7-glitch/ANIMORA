@@ -1,11 +1,8 @@
 package com.example.ui.screens.admin
 
-import androidx.compose.foundation.BorderStroke
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,106 +10,173 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.core.i18n.LocalAnimoraStrings
+import com.example.data.local.EpisodeEntity
+import com.example.data.local.ManagedSeasonEntity
 import com.example.data.local.ProfileEntity
-import com.example.data.local.ReportStatus
 import com.example.data.local.SourceStatus
-import com.example.data.local.SourceType
 import com.example.data.local.UserRole
 import com.example.data.local.VideoSourceEntity
-import com.example.ui.components.EmptyStateCard
-import com.example.ui.theme.AmberGold
+import com.example.data.model.AnimeSummary
 import com.example.ui.theme.CrimsonError
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElevatedNight
-import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class AdminTabItem(
+  val index: Int,
+  val title: String,
+  val icon: ImageVector,
+)
+
 @Composable
 fun AdminScreen(
   viewModel: AdminViewModel,
   currentProfile: ProfileEntity?,
   onBack: () -> Unit,
 ) {
-  val strings = LocalAnimoraStrings.current
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    AdminScreenContent(
+      viewModel = viewModel,
+      currentProfile = currentProfile,
+      onBack = onBack,
+    )
+  }
+}
+
+@Composable
+private fun AdminScreenContent(
+  viewModel: AdminViewModel,
+  currentProfile: ProfileEntity?,
+  onBack: () -> Unit,
+) {
   val stats by viewModel.stats.collectAsStateWithLifecycle()
+  val statsError by viewModel.statsError.collectAsStateWithLifecycle()
+  val isLoadingStats by viewModel.isLoadingStats.collectAsStateWithLifecycle()
   val allSources by viewModel.allSources.collectAsStateWithLifecycle()
   val cachedAnime by viewModel.cachedAnime.collectAsStateWithLifecycle()
+  val managedSeasons by viewModel.managedSeasons.collectAsStateWithLifecycle()
+  val allEpisodes by viewModel.allEpisodes.collectAsStateWithLifecycle()
   val users by viewModel.users.collectAsStateWithLifecycle()
   val reports by viewModel.reports.collectAsStateWithLifecycle()
   val recentComments by viewModel.recentComments.collectAsStateWithLifecycle()
   val settings by viewModel.appSettings.collectAsStateWithLifecycle()
+  val auditLogs by viewModel.auditLogs.collectAsStateWithLifecycle()
+  val syncLogs by viewModel.syncLogs.collectAsStateWithLifecycle()
+  val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
   val feedback by viewModel.feedback.collectAsStateWithLifecycle()
+  val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+  val selectedAnimeId by viewModel.selectedAnimeId.collectAsStateWithLifecycle()
+  val selectedSeasonNumber by viewModel.selectedSeasonNumber.collectAsStateWithLifecycle()
+  val selectedEpisodeNumber by viewModel.selectedEpisodeNumber.collectAsStateWithLifecycle()
+  val anilistResults by viewModel.anilistSearchResults.collectAsStateWithLifecycle()
+  val isSearchingAnilist by viewModel.isSearchingAnilist.collectAsStateWithLifecycle()
+  val anilistError by viewModel.anilistSearchError.collectAsStateWithLifecycle()
+  val pendingImportConflict by viewModel.pendingImportConflict.collectAsStateWithLifecycle()
+  val pendingAnimeSaveConflict by viewModel.pendingAnimeSaveConflict.collectAsStateWithLifecycle()
+  val bulkResult by viewModel.bulkResult.collectAsStateWithLifecycle()
+  val sylnSnapshot by viewModel.sylnSnapshot.collectAsStateWithLifecycle()
+  val isTestingSyln by viewModel.isTestingSyln.collectAsStateWithLifecycle()
+  val anivexaSnapshot by viewModel.anivexaSnapshot.collectAsStateWithLifecycle()
+  val isTestingAnivexa by viewModel.isTestingAnivexa.collectAsStateWithLifecycle()
+  val anivexaHealthRecords by viewModel.anivexaHealthRecords.collectAsStateWithLifecycle()
+  val anivexaAdminTestAnimeId by viewModel.anivexaAdminTestAnimeId.collectAsStateWithLifecycle()
+  val anivexaAdminProviderResults by viewModel.anivexaAdminProviderResults.collectAsStateWithLifecycle()
+  val anivexaLastWatchTestMessage by viewModel.anivexaLastWatchTestMessage.collectAsStateWithLifecycle()
+  val animeDocSnapshot by viewModel.animeDocSnapshot.collectAsStateWithLifecycle()
+  val isTestingAnimeDoc by viewModel.isTestingAnimeDoc.collectAsStateWithLifecycle()
+  val animeDocLastTestMessage by viewModel.animeDocLastTestMessage.collectAsStateWithLifecycle()
+  val animeDocLastSearchResult by viewModel.animeDocLastSearchResult.collectAsStateWithLifecycle()
+  val animeDocLastDetailResult by viewModel.animeDocLastDetailResult.collectAsStateWithLifecycle()
+  val animeDocLastMediaResult by viewModel.animeDocLastMediaResult.collectAsStateWithLifecycle()
+  val animeDocMappings by viewModel.animeDocMappings.collectAsStateWithLifecycle()
+  val sourceHealthStatuses by viewModel.sourceHealthStatuses.collectAsStateWithLifecycle()
+  val episodeIssueReports by viewModel.episodeIssueReports.collectAsStateWithLifecycle()
+  val openEpisodeReportsCount by viewModel.openEpisodeReportsCount.collectAsStateWithLifecycle()
+  val healthCheckTimeoutSec by viewModel.healthCheckTimeoutSec.collectAsStateWithLifecycle()
+  val testingSourceIds by viewModel.testingSourceIds.collectAsStateWithLifecycle()
+  val isBatchTestingHealth by viewModel.isBatchTestingHealth.collectAsStateWithLifecycle()
+  val healthExportSharePayload by viewModel.healthExportSharePayload.collectAsStateWithLifecycle()
+  val managedAddonStates by viewModel.managedAddonStates.collectAsStateWithLifecycle()
+  val testingAddonSlotIds by viewModel.testingAddonSlotIds.collectAsStateWithLifecycle()
+  val isTestingAllAddons by viewModel.isTestingAllAddons.collectAsStateWithLifecycle()
+  val lastAddonLiveTestReport by viewModel.lastAddonLiveTestReport.collectAsStateWithLifecycle()
+  val isRunningAddonLiveTest by viewModel.isRunningAddonLiveTest.collectAsStateWithLifecycle()
+  val adMonetizationSnapshot by viewModel.adMonetizationSnapshot.collectAsStateWithLifecycle()
 
+  val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
-  var selectedTab by remember { mutableIntStateOf(0) }
+
+  // Dialog states
+  var animeEditorState by remember { mutableStateOf<Pair<AnimeSummary?, Boolean>?>(null) }
+  var showAniListImportDialog by remember { mutableStateOf(false) }
+  var seasonDialogState by remember { mutableStateOf<Pair<Long, ManagedSeasonEntity?>?>(null) }
+  var episodeDialogState by remember { mutableStateOf<Triple<Long, Int, EpisodeEntity?>?>(null) }
+  var bulkDialogContext by remember { mutableStateOf<Pair<Long, Int>?>(null) }
   var editingSource by remember { mutableStateOf<VideoSourceEntity?>(null) }
-  var showAddSourceDialog by remember { mutableStateOf(false) }
-  var showAddAnimeDialog by remember { mutableStateOf(false) }
-  var showAddEpisodeDialog by remember { mutableStateOf(false) }
+  var showSourceDialog by remember { mutableStateOf(false) }
 
   // Strict DB-role verification in UI + Repository
   if (currentProfile == null || currentProfile.role != UserRole.ADMIN.name) {
-    Scaffold(containerColor = ObsidianBlack) { pad ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
       Column(
         modifier = Modifier.fillMaxSize().padding(pad).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
       ) {
-        Icon(Icons.Rounded.Security, contentDescription = null, tint = CrimsonError, modifier = Modifier.size(56.dp))
+        Icon(
+          Icons.Rounded.Security,
+          contentDescription = null,
+          tint = CrimsonError,
+          modifier = Modifier.size(56.dp),
+        )
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Admin Access Required", style = MaterialTheme.typography.headlineMedium, color = CrimsonError)
+        Text(
+          "يتطلب صلاحيات المشرف للوصول إلى لوحة الإدارة",
+          style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.Bold,
+          color = CrimsonError,
+        )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onBack) { Text("Back") }
+        Button(onClick = onBack) { Text("عودة") }
       }
     }
     return
@@ -120,9 +184,7 @@ fun AdminScreen(
 
   val adminId = currentProfile.id
 
-  LaunchedEffect(adminId) {
-    viewModel.refreshStats(adminId)
-  }
+  LaunchedEffect(adminId) { viewModel.refreshStats(adminId) }
 
   LaunchedEffect(feedback) {
     feedback?.let {
@@ -131,52 +193,104 @@ fun AdminScreen(
     }
   }
 
+  LaunchedEffect(healthExportSharePayload) {
+    val payload = healthExportSharePayload ?: return@LaunchedEffect
+    val shareIntent =
+      Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, payload.first)
+        putExtra(Intent.EXTRA_TEXT, payload.second)
+      }
+    runCatching { context.startActivity(Intent.createChooser(shareIntent, payload.first)) }
+    viewModel.consumeHealthExportSharePayload()
+  }
+
+  val defaultAnimeId = selectedAnimeId ?: cachedAnime.firstOrNull()?.id ?: 1L
+  val openReportsCount = stats?.openReports ?: reports.count { it.status == "OPEN" }
+  val failingHealthCount = stats?.failingHealthChecks ?: 0
+  val healthBadgeCount = openEpisodeReportsCount + failingHealthCount
+
   val tabs =
-    listOf(
-      strings.adminStatsTab,
-      strings.adminSourcesTab,
-      strings.adminCatalogTab,
-      strings.adminModerationTab,
-      strings.adminUsersTab,
-      strings.adminSettingsTab,
-    )
+    remember(openReportsCount, healthBadgeCount) {
+      listOf(
+        AdminTabItem(AdminTabs.DASHBOARD, "الرئيسية", Icons.Rounded.Dashboard),
+        AdminTabItem(
+          AdminTabs.HEALTH_REPORTS,
+          if (healthBadgeCount > 0) "تقارير الحلقات والمصادر ($healthBadgeCount)"
+          else "تقارير الحلقات والمصادر",
+          Icons.Rounded.HealthAndSafety,
+        ),
+        AdminTabItem(AdminTabs.CATALOG, "الكتالوج", Icons.Rounded.LibraryBooks),
+        AdminTabItem(AdminTabs.SEASONS_EPISODES, "المواسم والحلقات", Icons.Rounded.Layers),
+        AdminTabItem(AdminTabs.SOURCES, "مصادر الفيديو", Icons.Rounded.PlayCircle),
+        AdminTabItem(
+          AdminTabs.MODERATION,
+          if (openReportsCount > 0) "البلاغات ($openReportsCount)" else "البلاغات",
+          Icons.Rounded.Flag,
+        ),
+        AdminTabItem(AdminTabs.USERS, "المستخدمون", Icons.Rounded.People),
+        AdminTabItem(AdminTabs.LOGS, "السجلات والمزامنة", Icons.Rounded.History),
+        AdminTabItem(AdminTabs.SETTINGS, "الإعدادات", Icons.Rounded.Settings),
+      )
+    }
 
   Scaffold(
-    containerColor = ObsidianBlack,
+    containerColor = MaterialTheme.colorScheme.background,
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
-      if (selectedTab == 1) {
+      if (selectedTab == AdminTabs.SOURCES) {
         FloatingActionButton(
           onClick = {
             editingSource = null
-            showAddSourceDialog = true
+            showSourceDialog = true
           },
-          containerColor = ElectricBlue,
-          contentColor = ObsidianBlack,
+          containerColor = MaterialTheme.colorScheme.secondary,
+          contentColor = MaterialTheme.colorScheme.onSecondary,
           modifier = Modifier.testTag("admin_add_source_fab"),
         ) {
-          Icon(Icons.Rounded.Add, contentDescription = "Add Source")
+          Icon(Icons.Rounded.Add, contentDescription = "إضافة مصدر فيديو")
         }
       }
     },
   ) { innerPadding ->
-    Column(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 16.dp)
+    ) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         IconButton(onClick = onBack) {
-          Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+          Icon(
+            Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "رجوع",
+            tint = MaterialTheme.colorScheme.onBackground,
+          )
         }
-        Text(strings.adminDashboardTitle, style = MaterialTheme.typography.headlineMedium)
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            "لوحة تحكم ANIMORA",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+          Text(
+            "مشرف الجلسة: ${currentProfile.username}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+          )
+        }
       }
 
       LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(tabs.indices.toList()) { idx ->
+        items(tabs, key = { it.index }) { tab ->
           FilterChip(
-            selected = selectedTab == idx,
-            onClick = { selectedTab = idx },
-            label = { Text(tabs[idx]) },
+            selected = selectedTab == tab.index,
+            onClick = { viewModel.selectTab(tab.index) },
+            leadingIcon = {
+              Icon(tab.icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            },
+            label = { Text(tab.title) },
           )
         }
       }
@@ -184,234 +298,447 @@ fun AdminScreen(
       Spacer(modifier = Modifier.height(12.dp))
 
       when (selectedTab) {
-        0 -> {
-          // Overview Stats
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val s = stats
-            StatRow("Registered Users", s?.totalUsers ?: 0)
-            StatRow("Cached Anime Titles", s?.totalAnimeCached ?: 0)
-            StatRow("Streaming Video Sources", s?.totalVideoSources ?: 0)
-            StatRow("Community Comments", s?.totalComments ?: 0)
-            StatRow("Open Reports", s?.openReports ?: 0)
-          }
-        }
-        1 -> {
-          // Streaming Source Manager
-          if (allSources.isEmpty()) {
-            EmptyStateCard("No video sources configured yet. Tap + to add a licensed MP4, HLS (.m3u8), or Official Embed.")
-          } else {
-            LazyColumn(
-              contentPadding = PaddingValues(bottom = 84.dp),
-              verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              items(allSources, key = { it.id }) { src ->
-                Surface(
-                  shape = RoundedCornerShape(14.dp),
-                  color = ElevatedNight,
-                  border = BorderStroke(1.dp, if (src.isPrimary) ElectricBlue else SurfaceBorder),
-                  modifier = Modifier.fillMaxWidth(),
-                ) {
-                  Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                      modifier = Modifier.fillMaxWidth(),
-                      horizontalArrangement = Arrangement.SpaceBetween,
-                      verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                      Text(src.sourceName, fontWeight = FontWeight.Bold, color = TextPrimary)
-                      Text(
-                        text = src.status,
-                        color = if (src.status == SourceStatus.ACTIVE.name) EmeraldSuccess else AmberGold,
-                        style = MaterialTheme.typography.labelSmall,
-                      )
-                    }
-                    Text(
-                      "Anime #${src.animeId} • S${src.seasonNumber} E${src.episodeNumber} • ${src.sourceType} • ${src.quality} (${src.language}/${src.subtitleLanguage})",
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = TextSecondary,
-                    )
-                    Text(src.url, style = MaterialTheme.typography.labelSmall, color = ElectricBlue, maxLines = 1)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                      if (!src.isPrimary) {
-                        OutlinedButton(onClick = { viewModel.setPrimarySource(adminId, src) }) {
-                          Text("Set Primary")
-                        }
-                      }
-                      IconButton(
-                        onClick = {
-                          editingSource = src
-                          showAddSourceDialog = true
-                        }
-                      ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "Edit")
-                      }
-                      IconButton(onClick = { viewModel.deleteSource(adminId, src.id) }) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = CrimsonError)
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-        2 -> {
-          // Catalog & Featured Manager
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Button(onClick = { showAddAnimeDialog = true }, modifier = Modifier.weight(1f)) {
-                Text("Add / Edit Anime")
-              }
-              OutlinedButton(onClick = { showAddEpisodeDialog = true }, modifier = Modifier.weight(1f)) {
-                Text("Add / Edit Episode")
-              }
-            }
-            LazyColumn(
-              contentPadding = PaddingValues(bottom = 24.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              items(cachedAnime, key = { it.id }) { anime ->
-                Surface(
-                  shape = RoundedCornerShape(12.dp),
-                  color = ElevatedNight,
-                  border = BorderStroke(1.dp, SurfaceBorder),
-                  modifier = Modifier.fillMaxWidth(),
-                ) {
-                  Row(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text(anime.title, fontWeight = FontWeight.SemiBold)
-                      Text("ID: ${anime.id} • ${anime.format}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    }
-                    IconButton(onClick = { viewModel.toggleFeatured(adminId, anime.id, !anime.isFeatured) }) {
-                      Icon(
-                        imageVector = if (anime.isFeatured) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                        contentDescription = "Feature",
-                        tint = if (anime.isFeatured) AmberGold else TextSecondary,
-                      )
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-        3 -> {
-          // Reports & Comments Moderation
-          LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            item { Text("Reports (${reports.size})", style = MaterialTheme.typography.titleMedium) }
-            items(reports, key = { it.id }) { report ->
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = ElevatedNight,
-                border = BorderStroke(1.dp, SurfaceBorder),
-                modifier = Modifier.fillMaxWidth(),
-              ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                  Text("${report.reporterUsername} • ${report.status}", color = AmberGold, style = MaterialTheme.typography.labelLarge)
-                  Text(report.reason, style = MaterialTheme.typography.bodyMedium)
-                  if (report.status == ReportStatus.OPEN.name) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                      Button(onClick = { viewModel.resolveReport(adminId, report.id, ReportStatus.RESOLVED, report.commentId) }) {
-                        Text("Remove Comment")
-                      }
-                      OutlinedButton(onClick = { viewModel.resolveReport(adminId, report.id, ReportStatus.DISMISSED) }) {
-                        Text("Dismiss")
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            item { Text("Recent Comments (${recentComments.size})", style = MaterialTheme.typography.titleMedium) }
-            items(recentComments, key = { it.id }) { comment ->
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = ElevatedNight,
-                modifier = Modifier.fillMaxWidth(),
-              ) {
-                Row(
-                  modifier = Modifier.padding(12.dp),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Column(modifier = Modifier.weight(1f)) {
-                    Text("${comment.username} (Anime #${comment.animeId})", color = ElectricBlue, style = MaterialTheme.typography.labelLarge)
-                    Text(comment.content, style = MaterialTheme.typography.bodyMedium)
-                  }
-                  IconButton(onClick = { viewModel.deleteComment(adminId, comment.id) }) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = CrimsonError)
-                  }
-                }
-              }
-            }
-          }
-        }
-        4 -> {
-          // Users & Roles
-          LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(users, key = { it.id }) { user ->
-              Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = ElevatedNight,
-                border = BorderStroke(1.dp, SurfaceBorder),
-                modifier = Modifier.fillMaxWidth(),
-              ) {
-                Row(
-                  modifier = Modifier.padding(12.dp),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Column(modifier = Modifier.weight(1f)) {
-                    Text(user.username, fontWeight = FontWeight.Bold)
-                    Text("${user.email} • ${user.role}", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                  }
-                  if (user.id != adminId) {
-                    val nextRole = if (user.role == UserRole.ADMIN.name) UserRole.USER else UserRole.ADMIN
-                    OutlinedButton(onClick = { viewModel.updateUserRole(adminId, user.id, nextRole) }) {
-                      Text(if (nextRole == UserRole.ADMIN) "Make Admin" else "Set User")
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-        5 -> {
-          // App Settings
-          var settingKey by remember { mutableStateOf("announcement_banner") }
-          var settingValue by remember { mutableStateOf("") }
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = settingKey, onValueChange = { settingKey = it }, label = { Text("Key") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = settingValue, onValueChange = { settingValue = it }, label = { Text("Value") }, modifier = Modifier.fillMaxWidth())
-            Button(
-              onClick = { viewModel.updateSetting(adminId, settingKey, settingValue) },
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Text(strings.saveButton)
-            }
-            settings.forEach { s ->
-              Surface(shape = RoundedCornerShape(10.dp), color = ElevatedNight, modifier = Modifier.fillMaxWidth()) {
-                Text("${s.key}: ${s.value}", modifier = Modifier.padding(12.dp))
-              }
-            }
-          }
-        }
+        AdminTabs.HEALTH_REPORTS ->
+          AdminHealthReportsTab(
+            cachedAnime = cachedAnime,
+            allSources = allSources,
+            healthStatuses = sourceHealthStatuses,
+            episodeIssueReports = episodeIssueReports,
+            selectedAnimeId = selectedAnimeId,
+            timeoutSeconds = healthCheckTimeoutSec,
+            testingSourceIds = testingSourceIds,
+            isBatchTesting = isBatchTestingHealth,
+            onSelectAnimeFilter = { animeId -> viewModel.selectAnimeContext(animeId) },
+            onTestSingleSource = { sourceId, bypass ->
+              viewModel.testSingleSource(adminId, sourceId, bypassCooldown = bypass)
+            },
+            onTestBatchSources = { sourceIds ->
+              viewModel.testBatchHealthSources(adminId, sourceIds)
+            },
+            onToggleSourceStatus = { src ->
+              val isCurrentlyActive =
+                src.status == SourceStatus.ACTIVE.name || src.status == SourceStatus.AVAILABLE.name
+              val next = if (isCurrentlyActive) SourceStatus.DISABLED else SourceStatus.ACTIVE
+              viewModel.updateSourceStatus(adminId, src.id, next)
+            },
+            onReviewEpisodeReport = { reportId, newStatus, updateSourceStatus ->
+              viewModel.reviewEpisodeIssueReport(adminId, reportId, newStatus, updateSourceStatus)
+            },
+            onUpdateTimeoutSeconds = { sec -> viewModel.updateHealthCheckTimeout(adminId, sec) },
+            onExportJson = { viewModel.exportHealthReport(adminId, asCsv = false) },
+            onExportCsv = { viewModel.exportHealthReport(adminId, asCsv = true) },
+            anivexaHealthRecords = anivexaHealthRecords,
+            onClearAnivexaHealthRecords = { viewModel.clearAnivexaHealthRecords() },
+          )
+
+        AdminTabs.DASHBOARD ->
+          AdminDashboardTab(
+            stats = stats,
+            isLoadingStats = isLoadingStats,
+            statsError = statsError,
+            isSyncing = isSyncing,
+            recentAuditLogs = auditLogs,
+            onRetryStats = { viewModel.refreshStats(adminId) },
+            onTriggerSync = { viewModel.triggerCatalogSync(adminId) },
+            onQuickAddAnime = { animeEditorState = null to true },
+            onQuickImportAniList = { showAniListImportDialog = true },
+            onQuickAddSeason = { seasonDialogState = defaultAnimeId to null },
+            onQuickAddEpisode = {
+              episodeDialogState = Triple(defaultAnimeId, selectedSeasonNumber, null)
+            },
+            onQuickBulkEpisodes = { bulkDialogContext = defaultAnimeId to selectedSeasonNumber },
+            onQuickAddSource = {
+              editingSource = null
+              showSourceDialog = true
+            },
+            onNavigateTab = { viewModel.selectTab(it) },
+            managedAddonStates = managedAddonStates,
+          )
+
+        AdminTabs.CATALOG ->
+          AdminCatalogTab(
+            cachedAnime = cachedAnime,
+            managedSeasons = managedSeasons,
+            allEpisodes = allEpisodes,
+            allSources = allSources,
+            onAddManualAnime = { animeEditorState = null to true },
+            onOpenAniListImport = { showAniListImportDialog = true },
+            onEditAnime = { anime -> animeEditorState = anime to false },
+            onManageSeasonsAndEpisodes = { animeId -> viewModel.openSeasonsForAnime(animeId) },
+            onManageSources = { animeId -> viewModel.openSourcesForAnime(animeId) },
+            onToggleFeatured = { animeId, featured ->
+              viewModel.toggleFeatured(adminId, animeId, featured)
+            },
+            onDeleteAnime = { animeId -> viewModel.deleteAnime(adminId, animeId) },
+          )
+
+        AdminTabs.SEASONS_EPISODES ->
+          AdminSeasonsAndEpisodesTab(
+            cachedAnime = cachedAnime,
+            selectedAnimeId = selectedAnimeId,
+            selectedSeasonNumber = selectedSeasonNumber,
+            managedSeasons = managedSeasons,
+            allEpisodes = allEpisodes,
+            allSources = allSources,
+            bulkResult = bulkResult,
+            onSelectAnime = { animeId -> viewModel.selectAnimeContext(animeId) },
+            onSelectSeason = { seasonNum -> viewModel.selectSeasonContext(seasonNum) },
+            onOpenAddSeason = { animeId -> seasonDialogState = animeId to null },
+            onEditSeason = { season -> seasonDialogState = season.animeId to season },
+            onDeleteSeason = { animeId, seasonNum, cascade ->
+              viewModel.deleteManagedSeason(adminId, animeId, seasonNum, cascade)
+            },
+            onOpenAddEpisode = { animeId, seasonNum ->
+              episodeDialogState = Triple(animeId, seasonNum, null)
+            },
+            onEditEpisode = { ep ->
+              episodeDialogState = Triple(ep.animeId, ep.seasonNumber, ep)
+            },
+            onDeleteEpisode = { epId -> viewModel.deleteEpisode(adminId, epId) },
+            onOpenBulkCreator = { animeId, seasonNum ->
+              bulkDialogContext = animeId to seasonNum
+            },
+            onOpenSourcesForEpisode = { animeId, seasonNum, epNum ->
+              viewModel.openSourcesForAnime(animeId, seasonNum, epNum)
+            },
+            onDismissBulkResult = { viewModel.dismissBulkResult() },
+          )
+
+        AdminTabs.SOURCES ->
+          AdminSourcesTab(
+            cachedAnime = cachedAnime,
+            allEpisodes = allEpisodes,
+            allSources = allSources,
+            selectedAnimeId = selectedAnimeId,
+            selectedSeasonNumber = selectedSeasonNumber,
+            selectedEpisodeNumber = selectedEpisodeNumber,
+            onSelectAnimeFilter = { animeId -> viewModel.selectAnimeContext(animeId) },
+            onSelectEpisodeFilter = { epNum -> viewModel.selectEpisodeContext(epNum) },
+            onEditSource = { src ->
+              editingSource = src
+              showSourceDialog = true
+            },
+            onSetPrimary = { src -> viewModel.setPrimarySource(adminId, src) },
+            onReorderSource = { src, moveUp -> viewModel.reorderSource(adminId, src, moveUp) },
+            onToggleStatus = { src ->
+              val isCurrentlyActive =
+                src.status == SourceStatus.ACTIVE.name || src.status == SourceStatus.AVAILABLE.name
+              val next = if (isCurrentlyActive) SourceStatus.DISABLED else SourceStatus.ACTIVE
+              viewModel.updateSourceStatus(adminId, src.id, next)
+            },
+            onDeleteSource = { srcId -> viewModel.deleteSource(adminId, srcId) },
+          )
+
+        AdminTabs.MODERATION ->
+          AdminModerationTab(
+            reports = reports,
+            recentComments = recentComments,
+            onResolveReport = { reportId, status, commentId ->
+              viewModel.resolveReport(adminId, reportId, status, commentId)
+            },
+            onDeleteComment = { commentId -> viewModel.deleteComment(adminId, commentId) },
+          )
+
+        AdminTabs.USERS ->
+          AdminUsersTab(
+            adminId = adminId,
+            users = users,
+            onUpdateRole = { targetId, role -> viewModel.updateUserRole(adminId, targetId, role) },
+            onUpdateStatus = { targetId, status ->
+              viewModel.suspendOrRestoreUser(adminId, targetId, status)
+            },
+          )
+
+        AdminTabs.LOGS ->
+          AdminLogsTab(
+            isSyncing = isSyncing,
+            syncLogs = syncLogs,
+            auditLogs = auditLogs,
+            onTriggerSync = { viewModel.triggerCatalogSync(adminId) },
+          )
+
+        AdminTabs.SETTINGS ->
+          AdminSettingsTab(
+            settings = settings,
+            onSaveSetting = { k, v -> viewModel.updateSetting(adminId, k, v) },
+            sylnSnapshot = sylnSnapshot,
+            isTestingSyln = isTestingSyln,
+            onToggleSylnEnabled = { enabled -> viewModel.setSylnEnabled(adminId, enabled) },
+            onToggleSylnStrictMatch = { strict -> viewModel.setSylnStrictAniListMatch(adminId, strict) },
+            onTestSylnConnection = { viewModel.testSylnConnection(adminId) },
+            anivexaSnapshot = anivexaSnapshot,
+            isTestingAnivexa = isTestingAnivexa,
+            onToggleAnivexaEnabled = { enabled -> viewModel.setAnivexaEnabled(adminId, enabled) },
+            onSaveAnivexaBaseUrl = { url, allowDev ->
+              viewModel.saveAnivexaBaseUrl(adminId, url, allowDev)
+            },
+            onToggleAnivexaLocalDev = { allow -> viewModel.setAnivexaAllowLocalDevOrigin(adminId, allow) },
+            onToggleAnivexaProvider = { key -> viewModel.toggleAnivexaProvider(adminId, key) },
+            onToggleAnivexaStrictMatch = { strict ->
+              viewModel.setAnivexaStrictAniListMapping(adminId, strict)
+            },
+            onTestAnivexaConnection = { viewModel.testAnivexaConnection(adminId) },
+            onResetAnivexaBaseUrl = { viewModel.resetAnivexaBaseUrl(adminId) },
+            onSetAnivexaTimeoutSeconds = { sec -> viewModel.setAnivexaTimeoutSeconds(adminId, sec) },
+            anivexaTestAnimeId = anivexaAdminTestAnimeId,
+            anivexaProviderResults = anivexaAdminProviderResults,
+            anivexaLastWatchTestMessage = anivexaLastWatchTestMessage,
+            onTestAnivexaEpisodes = { animeId, providerKey ->
+              viewModel.testAnivexaEpisodes(adminId, animeId, providerKey)
+            },
+            onTestAnivexaWatch = { animeId, ep, providerKey, track ->
+              viewModel.testAnivexaWatch(adminId, animeId, ep, providerKey, track)
+            },
+            diagnosticSummaryProvider = { viewModel.buildAnivexaDiagnosticSummary() },
+            animeDocSnapshot = animeDocSnapshot,
+            isTestingAnimeDoc = isTestingAnimeDoc,
+            animeDocLastTestMessage = animeDocLastTestMessage,
+            animeDocLastSearchResult = animeDocLastSearchResult,
+            animeDocLastDetailResult = animeDocLastDetailResult,
+            animeDocLastMediaResult = animeDocLastMediaResult,
+            animeDocMappings = animeDocMappings,
+            onToggleAnimeDocEnabled = { enabled -> viewModel.setAnimeDocEnabled(adminId, enabled) },
+            onSaveAnimeDocBackendUrl = { url, allowDev ->
+              viewModel.saveAnimeDocBackendUrl(adminId, url, allowDev)
+            },
+            onToggleAnimeDocLocalDev = { allow -> viewModel.setAnimeDocAllowLocalDevOrigin(adminId, allow) },
+            onSetAnimeDocMediaCacheTtl = { min -> viewModel.setAnimeDocMediaCacheTtl(adminId, min) },
+            onTestAnimeDocBackendStatus = { viewModel.testAnimeDocBackendStatus(adminId) },
+            onTestAnimeDocSearch = { kw -> viewModel.testAnimeDocSearch(adminId, kw) },
+            onTestAnimeDocDetail = { path -> viewModel.testAnimeDocDetail(adminId, path) },
+            onTestAnimeDocMediaSources = { detailPath, subjectId, season, ep ->
+              viewModel.testAnimeDocMediaSources(adminId, detailPath, subjectId, season, ep)
+            },
+            onClearAnimeDocCaches = { viewModel.clearAnimeDocCaches(adminId) },
+            onRemoveAnimeDocMapping = { aid -> viewModel.removeAnimeDocMapping(adminId, aid) },
+            animeDocDiagnosticSummaryProvider = { viewModel.buildAnimeDocDiagnosticSummary() },
+            managedAddonStates = managedAddonStates,
+            testingAddonSlotIds = testingAddonSlotIds,
+            isTestingAllAddons = isTestingAllAddons,
+            lastAddonLiveTestReport = lastAddonLiveTestReport,
+            isRunningAddonLiveTest = isRunningAddonLiveTest,
+            onSaveManagedAddonConfig = { slotId, url, enabled, alias ->
+              viewModel.saveManagedAddonConfig(adminId, slotId, url, enabled, alias)
+            },
+            onResetManagedAddonDefault = { slotId ->
+              viewModel.resetManagedAddonDefault(adminId, slotId)
+            },
+            onTestSingleManagedAddon = { slotId ->
+              viewModel.testSingleManagedAddon(adminId, slotId)
+            },
+            onTestAllManagedAddons = { viewModel.testAllManagedAddons(adminId) },
+            onRunAddonLiveLookupTest = { title -> viewModel.runAddonLiveLookupTest(adminId, title) },
+            adMonetizationSnapshot = adMonetizationSnapshot,
+            onToggleAdsEnabled = { enabled -> viewModel.setAdsEnabled(adminId, enabled) },
+            onSaveAdMobUnitId = { unitId -> viewModel.saveAdMobInterstitialUnitId(adminId, unitId) },
+            onResetAdMobUnitId = { viewModel.resetAdMobInterstitialUnitId(adminId) },
+          )
       }
     }
   }
 
-  if (showAddSourceDialog) {
+  animeEditorState?.let { (initialSummary, isNewDraft) ->
+    AnimeEditorDialog(
+      initial = initialSummary,
+      isNewDraft = isNewDraft,
+      onDismiss = { animeEditorState = null },
+      onSave = {
+        id,
+        title,
+        englishTitle,
+        nativeTitle,
+        synopsis,
+        format,
+        genresCsv,
+        season,
+        year,
+        status,
+        episodesCount,
+        studio,
+        malId,
+        isFeatured,
+        coverUrl,
+        bannerUrl,
+        allowOverwrite ->
+        viewModel.upsertCustomAnime(
+          adminUserId = adminId,
+          id = id,
+          title = title,
+          englishTitle = englishTitle,
+          nativeTitle = nativeTitle,
+          synopsis = synopsis,
+          format = format,
+          genresCsv = genresCsv,
+          season = season,
+          year = year,
+          status = status,
+          episodesCount = episodesCount,
+          studio = studio,
+          malId = malId,
+          isFeatured = isFeatured,
+          coverUrl = coverUrl,
+          bannerUrl = bannerUrl,
+          allowOverwrite = allowOverwrite,
+        )
+        animeEditorState = null
+      },
+    )
+  }
+
+  if (showAniListImportDialog) {
+    val existingIds = remember(cachedAnime) { cachedAnime.map { it.id }.toSet() }
+    AniListImportDialog(
+      existingAnimeIds = existingIds,
+      results = anilistResults,
+      isSearching = isSearchingAnilist,
+      searchError = anilistError,
+      onSearch = { viewModel.searchAniList(it) },
+      onEditBeforeImport = { summary ->
+        showAniListImportDialog = false
+        animeEditorState = summary to false
+      },
+      onDirectImport = { summary ->
+        viewModel.importFromAniList(adminId, summary, overwriteExisting = false)
+      },
+      onDismiss = {
+        showAniListImportDialog = false
+        viewModel.clearAniListSearch()
+      },
+    )
+  }
+
+  pendingImportConflict?.let { (summary, message) ->
+    ConfirmActionDialog(
+      title = "تأكيد استبدال بيانات أنمي موجود",
+      message = "$message\nهل تريد تحديث بيانات هذا الأنمي في الكتالوج ببيانات AniList الجديدة؟",
+      confirmLabel = "تحديث البيانات",
+      isDestructive = false,
+      onConfirm = {
+        viewModel.importFromAniList(adminId, summary, overwriteExisting = true)
+      },
+      onDismiss = { viewModel.dismissImportConflict() },
+    )
+  }
+
+  pendingAnimeSaveConflict?.let { (_, message) ->
+    ConfirmActionDialog(
+      title = "تنبيه وجود سجل مطابق",
+      message = "$message\nهل تريد الكتابة فوق السجل الحالي وتحديثه؟",
+      confirmLabel = "نعم، تحديث السجل",
+      isDestructive = false,
+      onConfirm = { viewModel.confirmOverwriteAnimeSave(adminId) },
+      onDismiss = { viewModel.dismissAnimeSaveConflict() },
+    )
+  }
+
+  seasonDialogState?.let { (animeId, existingSeason) ->
+    val existingSeasonNumbers =
+      managedSeasons.filter { it.animeId == animeId }.map { it.seasonNumber }
+    val suggestedNum = (existingSeasonNumbers.maxOrNull() ?: 0) + 1
+    SeasonEditorDialog(
+      cachedAnime = cachedAnime,
+      initialAnimeId = animeId,
+      initialSeason = existingSeason,
+      suggestedSeasonNumber = suggestedNum,
+      onDismiss = { seasonDialogState = null },
+      onSave = { aId, sNum, title, year, synopsis, cover, status, epHint, isEdit ->
+        viewModel.upsertManagedSeason(
+          adminUserId = adminId,
+          animeId = aId,
+          seasonNumber = sNum,
+          title = title,
+          releaseYear = year,
+          synopsis = synopsis,
+          coverUrl = cover,
+          status = status,
+          episodeCountHint = epHint,
+          isEdit = isEdit,
+        )
+        seasonDialogState = null
+      },
+    )
+  }
+
+  episodeDialogState?.let { (animeId, seasonNum, existingEp) ->
+    val existingEpsInSeason =
+      allEpisodes.filter { it.animeId == animeId && it.seasonNumber == seasonNum }.map { it.episodeNumber }
+    val suggestedEpNum = (existingEpsInSeason.maxOrNull() ?: 0) + 1
+    EpisodeEditorDialog(
+      cachedAnime = cachedAnime,
+      initialAnimeId = animeId,
+      initialSeasonNumber = seasonNum,
+      initialEpisode = existingEp,
+      suggestedEpisodeNumber = suggestedEpNum,
+      onDismiss = { episodeDialogState = null },
+      onSave = { aId, sNum, eNum, title, thumb, airDate, synopsis, durMin, isEdit ->
+        viewModel.upsertEpisode(
+          adminUserId = adminId,
+          animeId = aId,
+          seasonNumber = sNum,
+          episodeNumber = eNum,
+          title = title,
+          thumbnailUrl = thumb,
+          airDate = airDate,
+          synopsis = synopsis,
+          durationMinutes = durMin,
+          isEdit = isEdit,
+        )
+        episodeDialogState = null
+      },
+    )
+  }
+
+  bulkDialogContext?.let { (animeId, seasonNum) ->
+    BulkEpisodeCreatorDialog(
+      cachedAnime = cachedAnime,
+      allEpisodes = allEpisodes,
+      initialAnimeId = animeId,
+      initialSeasonNumber = seasonNum,
+      onDismiss = { bulkDialogContext = null },
+      onExecute = { aId, sNum, startEp, endEp, pattern, durMin, thumb, airDate, policy ->
+        viewModel.bulkCreateEpisodes(
+          adminUserId = adminId,
+          animeId = aId,
+          seasonNumber = sNum,
+          startEpisode = startEp,
+          endEpisode = endEp,
+          titlePattern = pattern,
+          durationMinutes = durMin,
+          thumbnailUrl = thumb,
+          airDate = airDate,
+          conflictPolicy = policy,
+        )
+        bulkDialogContext = null
+      },
+    )
+  }
+
+  if (showSourceDialog) {
     SourceEditorDialog(
       initial = editingSource,
-      defaultAnimeId = cachedAnime.firstOrNull()?.id ?: 1L,
-      onDismiss = { showAddSourceDialog = false },
-      onSave = { animeId, season, episode, name, type, url, lang, subLang, quality, status, isPrimary, order ->
+      cachedAnime = cachedAnime,
+      allEpisodes = allEpisodes,
+      defaultAnimeId = defaultAnimeId,
+      defaultSeasonNumber = selectedSeasonNumber,
+      defaultEpisodeNumber = selectedEpisodeNumber,
+      onDismiss = { showSourceDialog = false },
+      onSave = {
+        animeId,
+        season,
+        episode,
+        name,
+        type,
+        url,
+        lang,
+        subLang,
+        quality,
+        status,
+        isPrimary,
+        order,
+        introStartMs,
+        introEndMs,
+        outroStartMs,
+        outroEndMs ->
         viewModel.saveVideoSource(
           adminUserId = adminId,
           sourceId = editingSource?.id,
@@ -427,210 +754,14 @@ fun AdminScreen(
           status = status,
           isPrimary = isPrimary,
           priorityOrder = order,
+          introStartMs = introStartMs,
+          introEndMs = introEndMs,
+          outroStartMs = outroStartMs,
+          outroEndMs = outroEndMs,
         )
-        showAddSourceDialog = false
+        showSourceDialog = false
       },
-    )
-  }
-
-  if (showAddAnimeDialog) {
-    var idText by remember { mutableStateOf("900001") }
-    var titleText by remember { mutableStateOf("") }
-    var nativeText by remember { mutableStateOf("") }
-    var synopsisText by remember { mutableStateOf("") }
-    var formatText by remember { mutableStateOf("TV") }
-    var genresText by remember { mutableStateOf("Action,Fantasy") }
-    var yearText by remember { mutableStateOf("2026") }
-    var coverText by remember { mutableStateOf("") }
-
-    AlertDialog(
-      onDismissRequest = { showAddAnimeDialog = false },
-      title = { Text("Add / Edit Anime") },
-      text = {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = idText, onValueChange = { idText = it }, label = { Text("Anime ID") })
-          OutlinedTextField(value = titleText, onValueChange = { titleText = it }, label = { Text("Title") })
-          OutlinedTextField(value = nativeText, onValueChange = { nativeText = it }, label = { Text("Japanese Title") })
-          OutlinedTextField(value = formatText, onValueChange = { formatText = it }, label = { Text("Format (TV/MOVIE)") })
-          OutlinedTextField(value = genresText, onValueChange = { genresText = it }, label = { Text("Genres CSV") })
-          OutlinedTextField(value = yearText, onValueChange = { yearText = it }, label = { Text("Year") })
-          OutlinedTextField(value = coverText, onValueChange = { coverText = it }, label = { Text("Cover HTTPS URL") })
-          OutlinedTextField(value = synopsisText, onValueChange = { synopsisText = it }, label = { Text("Synopsis") }, maxLines = 3)
-        }
-      },
-      confirmButton = {
-        Button(
-          onClick = {
-            viewModel.upsertCustomAnime(
-              adminUserId = adminId,
-              id = idText.toLongOrNull() ?: System.currentTimeMillis(),
-              title = titleText,
-              nativeTitle = nativeText,
-              synopsis = synopsisText,
-              format = formatText,
-              genresCsv = genresText,
-              year = yearText.toIntOrNull(),
-              coverUrl = coverText,
-            )
-            showAddAnimeDialog = false
-          }
-        ) {
-          Text(strings.saveButton)
-        }
-      },
-      dismissButton = { TextButton(onClick = { showAddAnimeDialog = false }) { Text(strings.cancelButton) } },
-    )
-  }
-
-  if (showAddEpisodeDialog) {
-    var animeIdText by remember { mutableStateOf((cachedAnime.firstOrNull()?.id ?: 1L).toString()) }
-    var seasonText by remember { mutableStateOf("1") }
-    var episodeText by remember { mutableStateOf("1") }
-    var titleText by remember { mutableStateOf("") }
-    var thumbText by remember { mutableStateOf("") }
-
-    AlertDialog(
-      onDismissRequest = { showAddEpisodeDialog = false },
-      title = { Text("Add / Edit Episode") },
-      text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = animeIdText, onValueChange = { animeIdText = it }, label = { Text("Anime ID") })
-          OutlinedTextField(value = seasonText, onValueChange = { seasonText = it }, label = { Text("Season #") })
-          OutlinedTextField(value = episodeText, onValueChange = { episodeText = it }, label = { Text("Episode #") })
-          OutlinedTextField(value = titleText, onValueChange = { titleText = it }, label = { Text("Episode Title") })
-          OutlinedTextField(value = thumbText, onValueChange = { thumbText = it }, label = { Text("Thumbnail HTTPS URL") })
-        }
-      },
-      confirmButton = {
-        Button(
-          onClick = {
-            viewModel.upsertEpisode(
-              adminUserId = adminId,
-              animeId = animeIdText.toLongOrNull() ?: 1L,
-              seasonNumber = seasonText.toIntOrNull() ?: 1,
-              episodeNumber = episodeText.toIntOrNull() ?: 1,
-              title = titleText,
-              thumbnailUrl = thumbText,
-            )
-            showAddEpisodeDialog = false
-          }
-        ) {
-          Text(strings.saveButton)
-        }
-      },
-      dismissButton = { TextButton(onClick = { showAddEpisodeDialog = false }) { Text(strings.cancelButton) } },
     )
   }
 }
 
-@Composable
-private fun StatRow(label: String, count: Int) {
-  Surface(
-    shape = RoundedCornerShape(14.dp),
-    color = ElevatedNight,
-    border = BorderStroke(1.dp, SurfaceBorder),
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Row(
-      modifier = Modifier.padding(16.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(label, style = MaterialTheme.typography.titleMedium)
-      Text(count.toString(), style = MaterialTheme.typography.headlineMedium, color = ElectricBlue)
-    }
-  }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SourceEditorDialog(
-  initial: VideoSourceEntity?,
-  defaultAnimeId: Long,
-  onDismiss: () -> Unit,
-  onSave: (Long, Int, Int, String, SourceType, String, String, String, String, SourceStatus, Boolean, Int) -> Unit,
-) {
-  var animeId by remember { mutableStateOf((initial?.animeId ?: defaultAnimeId).toString()) }
-  var season by remember { mutableStateOf((initial?.seasonNumber ?: 1).toString()) }
-  var episode by remember { mutableStateOf((initial?.episodeNumber ?: 1).toString()) }
-  var name by remember { mutableStateOf(initial?.sourceName ?: "") }
-  var type by remember {
-    mutableStateOf(
-      SourceType.entries.firstOrNull { it.name == initial?.sourceType } ?: SourceType.HLS_M3U8
-    )
-  }
-  var url by remember { mutableStateOf(initial?.url ?: "") }
-  var lang by remember { mutableStateOf(initial?.language ?: "JA") }
-  var subLang by remember { mutableStateOf(initial?.subtitleLanguage ?: "AR") }
-  var quality by remember { mutableStateOf(initial?.quality ?: "1080p") }
-  var status by remember {
-    mutableStateOf(
-      SourceStatus.entries.firstOrNull { it.name == initial?.status } ?: SourceStatus.ACTIVE
-    )
-  }
-  var isPrimary by remember { mutableStateOf(initial?.isPrimary ?: true) }
-  var priority by remember { mutableStateOf((initial?.priorityOrder ?: 0).toString()) }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(if (initial == null) "Add Streaming Source" else "Edit Streaming Source") },
-    text = {
-      Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        OutlinedTextField(value = animeId, onValueChange = { animeId = it }, label = { Text("Anime ID") })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = season, onValueChange = { season = it }, label = { Text("Season") }, modifier = Modifier.weight(1f))
-          OutlinedTextField(value = episode, onValueChange = { episode = it }, label = { Text("Episode") }, modifier = Modifier.weight(1f))
-        }
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Source Name") })
-        Text("Source Type", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          SourceType.entries.forEach { t ->
-            FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.name) })
-          }
-        }
-        OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("HTTPS Video / Embed URL") })
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = lang, onValueChange = { lang = it }, label = { Text("Audio") }, modifier = Modifier.weight(1f))
-          OutlinedTextField(value = subLang, onValueChange = { subLang = it }, label = { Text("Sub") }, modifier = Modifier.weight(1f))
-          OutlinedTextField(value = quality, onValueChange = { quality = it }, label = { Text("Quality") }, modifier = Modifier.weight(1f))
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          SourceStatus.entries.forEach { st ->
-            FilterChip(selected = status == st, onClick = { status = st }, label = { Text(st.name) })
-          }
-        }
-        OutlinedTextField(value = priority, onValueChange = { priority = it }, label = { Text("Priority Order") })
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(checked = isPrimary, onCheckedChange = { isPrimary = it })
-          Text("Primary Source")
-        }
-      }
-    },
-    confirmButton = {
-      Button(
-        onClick = {
-          onSave(
-            animeId.toLongOrNull() ?: defaultAnimeId,
-            season.toIntOrNull() ?: 1,
-            episode.toIntOrNull() ?: 1,
-            name,
-            type,
-            url,
-            lang,
-            subLang,
-            quality,
-            status,
-            isPrimary,
-            priority.toIntOrNull() ?: 0,
-          )
-        }
-      ) {
-        Text("Save")
-      }
-    },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-  )
-}

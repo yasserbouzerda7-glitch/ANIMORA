@@ -1,0 +1,76 @@
+ANIMORA — ANIWEEB API INTEGRATION & COMPATIBILITY AUDIT
+======================================================
+
+OBJECTIVE
+Integrate the Aniweeb API as an OPTIONAL, isolated provider within the existing ANIMORA Android project. Do not rebuild the app from scratch. Do not remove, redesign unnecessarily, or break existing features.
+
+API INFORMATION PROVIDED BY THE USER
+Base URL: https://api.aniweeb.net
+Reported API description: "Anime episodes and embeddable players from a single AniList ID."
+Reported server count: 3
+Reported routes include:
+- /map/:anilistId
+- /episodes/:anilistId
+- /embed/ani/:anilistId/:episode
+- /servers/ani/:anilistId/:episode
+
+IMPORTANT: These route names and capabilities are user-provided snippets, not verified specifications. Before implementation, inspect the live documentation and validate the response schemas, parameters, HTTP methods, rate limits, and provider terms. Do not invent endpoints or response fields.
+
+PROJECT PRESERVATION
+1. Audit the current project architecture and locate:
+   - Existing anime detail and episode screens
+   - Anime detail ViewModel and repositories
+   - Existing streaming-source repository and player
+   - Room database and models
+   - Admin settings and source controls
+2. Reuse existing components and architecture whenever practical.
+3. Keep this provider optional and isolated. If it fails, existing providers and app functionality must remain usable.
+4. Avoid destructive database changes. If a migration is necessary, implement and test a safe migration.
+
+INTEGRATION WORK
+1. Create a dedicated provider/service/repository layer for Aniweeb, using the project's existing conventions.
+2. Use the AniList ID already associated with the anime in ANIMORA.
+3. Validate API responses, handle empty results, malformed data, timeouts, HTTP errors, and rate limits.
+4. Use structured concurrency, cancel obsolete requests, and avoid duplicate requests.
+5. Cache appropriate metadata and episode-list responses with a sensible expiration policy. Do not cache invalid or failed responses as valid content.
+6. Add clear loading, empty, error, retry, and offline states.
+7. If the API supplies a documented, lawful, embeddable player and its use is permitted, implement the embed using a suitable Android WebView/player integration. Follow Android security practices; do not disable security protections or allow arbitrary navigation.
+8. Do NOT reverse-engineer protected streams, extract hidden media URLs, bypass DRM, defeat access restrictions, evade provider anti-bot controls, or scrape unauthorized video sources. Only integrate media sources and playback methods that the provider and rights holder permit.
+9. Do not assume an embed URL can be played directly by Media3. Verify the documented playback method. If it is a web embed, use a properly restricted WebView or documented player method, not fabricated direct-stream URLs.
+10. Do not download, mirror, or redistribute video files from the provider.
+
+USER EXPERIENCE
+- Add Aniweeb as an optional provider in the existing episode/source selection UI, if appropriate.
+- Keep the existing player and providers intact.
+- Display a source/provider label so users know what provider is being used.
+- Provide a fallback to existing sources when the new provider is unavailable.
+- Avoid unnecessary full-screen loading; show cached data immediately when available and refresh in the background.
+
+ADMIN SETTINGS (ARABIC-FIRST)
+If the existing admin architecture supports provider configuration, add:
+- Arabic label: Aniweeb
+- Enable/disable toggle
+- Provider health/last-check status, only when actually tested
+- Cache-clear action for this provider
+- A test-connection action that reports the actual result
+- Clear error messages in Arabic
+Do not expose secret credentials in the Android client. If credentials are required, use a secure backend approach and do not place secrets in source code.
+
+TESTING AND VERIFICATION
+- Test the documented API request/response format.
+- Test valid and invalid AniList IDs.
+- Test missing episodes, errors, timeouts, rate limiting, and offline behavior.
+- Test that disabling the provider restores the prior behavior.
+- Test that the current player, catalog, search, favorites, downloads, authentication, admin, and other features are not unintentionally broken.
+- Run the project's available tests and build tasks. Do not claim tests or builds passed unless they actually ran and passed.
+
+DELIVERABLE
+Implement the integration in the existing project, not merely a mockup or explanation. At completion, report:
+1. Files changed
+2. Verified API routes and response fields
+3. What features were actually integrated
+4. Tests/builds run and their real results
+5. Any API, legal, compatibility, or runtime limitations
+6. Instructions to disable the integration or roll back safely
+
+Do not invent functionality, fake test results, or replace existing project files wholesale.

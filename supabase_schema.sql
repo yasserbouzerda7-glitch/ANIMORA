@@ -19,6 +19,7 @@ create table if not exists public.profiles (
 );
 
 alter table public.profiles add column if not exists google_id text;
+alter table public.profiles add column if not exists account_status text not null default 'ACTIVE';
 
 -- 2. ANIME CATALOG CACHE
 create table if not exists public.anime (
@@ -40,8 +41,17 @@ create table if not exists public.anime (
   popularity int default 0,
   studio text,
   is_featured boolean not null default false,
+  trailer_url text,
+  trailer_site text,
+  trailer_thumbnail_url text,
+  last_synced_at timestamptz,
   updated_at timestamptz not null default now()
 );
+
+alter table public.anime add column if not exists trailer_url text;
+alter table public.anime add column if not exists trailer_site text;
+alter table public.anime add column if not exists trailer_thumbnail_url text;
+alter table public.anime add column if not exists last_synced_at timestamptz;
 
 -- 3. ANIME SEASONS & RELATIONS
 create table if not exists public.anime_seasons (
@@ -52,6 +62,21 @@ create table if not exists public.anime_seasons (
   season_label text not null,
   sort_order int not null default 1,
   release_year int
+);
+
+-- 3B. MANAGED ANIME SEASONS (Standalone Season Entity)
+create table if not exists public.managed_seasons (
+  id text primary key,
+  anime_id bigint not null references public.anime(id) on delete cascade,
+  season_number int not null check (season_number >= 1),
+  title text not null,
+  synopsis text default '',
+  release_year int,
+  episode_count_hint int,
+  cover_image_url text,
+  status text not null default 'FINISHED',
+  updated_at timestamptz not null default now(),
+  unique (anime_id, season_number)
 );
 
 -- 4. EPISODES
@@ -65,10 +90,19 @@ create table if not exists public.episodes (
   duration_seconds int default 1440,
   air_date text,
   synopsis text,
+  intro_start_ms bigint default 0,
+  intro_end_ms bigint default 0,
+  outro_start_ms bigint default 0,
+  outro_end_ms bigint default 0,
   unique (anime_id, season_number, episode_number)
 );
 
--- 5. VIDEO SOURCES (Streaming Source Manager)
+alter table public.episodes add column if not exists intro_start_ms bigint default 0;
+alter table public.episodes add column if not exists intro_end_ms bigint default 0;
+alter table public.episodes add column if not exists outro_start_ms bigint default 0;
+alter table public.episodes add column if not exists outro_end_ms bigint default 0;
+
+-- 5. VIDEO SOURCES (Streaming Source Manager & Modular Provider Health)
 create table if not exists public.video_sources (
   id uuid primary key default gen_random_uuid(),
   anime_id bigint not null references public.anime(id) on delete cascade,
@@ -80,13 +114,32 @@ create table if not exists public.video_sources (
   language text not null default 'JA',
   subtitle_language text not null default 'AR',
   quality text not null default '1080p',
-  status text not null default 'ACTIVE' check (status in ('ACTIVE', 'BROKEN', 'DISABLED')),
+  status text not null default 'ACTIVE' check (status in ('ACTIVE', 'AVAILABLE', 'BROKEN', 'TEMPORARILY_UNAVAILABLE', 'DISABLED', 'EXPIRED', 'REQUIRES_REVIEW')),
+  provider_id text not null default 'supabase',
+  rights_status text not null default 'AUTHORIZED',
+  last_verified_at timestamptz,
+  last_error text,
+  expires_at timestamptz,
+  intro_start_ms bigint default 0,
+  intro_end_ms bigint default 0,
+  outro_start_ms bigint default 0,
+  outro_end_ms bigint default 0,
   is_primary boolean not null default false,
   priority_order int not null default 0,
   added_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.video_sources add column if not exists provider_id text not null default 'supabase';
+alter table public.video_sources add column if not exists rights_status text not null default 'AUTHORIZED';
+alter table public.video_sources add column if not exists last_verified_at timestamptz;
+alter table public.video_sources add column if not exists last_error text;
+alter table public.video_sources add column if not exists expires_at timestamptz;
+alter table public.video_sources add column if not exists intro_start_ms bigint default 0;
+alter table public.video_sources add column if not exists intro_end_ms bigint default 0;
+alter table public.video_sources add column if not exists outro_start_ms bigint default 0;
+alter table public.video_sources add column if not exists outro_end_ms bigint default 0;
 
 -- 6. WATCH HISTORY
 create table if not exists public.watch_history (
@@ -190,7 +243,40 @@ create table if not exists public.notifications (
   title text not null,
   body text not null,
   anime_id bigint references public.anime(id) on delete set null,
+  notification_type text not null default 'SYSTEM',
+  artwork_url text,
   is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- 16. FOLLOWED ANIME & AIRING REMINDERS
+create table if not exists public.followed_anime (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  anime_id bigint not null references public.anime(id) on delete cascade,
+  reminder_enabled boolean not null default true,
+  next_airing_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (user_id, anime_id)
+);
+
+-- 17. SYNC & ADMIN AUDIT LOGS
+create table if not exists public.sync_logs (
+  id uuid primary key default gen_random_uuid(),
+  sync_type text not null,
+  status text not null,
+  items_synced int not null default 0,
+  message text default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  admin_user_id uuid not null references public.profiles(id) on delete cascade,
+  admin_username text not null,
+  action text not null,
+  target_type text not null,
+  target_id text not null,
+  details text default '',
   created_at timestamptz not null default now()
 );
 
@@ -199,7 +285,7 @@ create or replace function public.is_admin()
 returns boolean language sql stable security definer as $$
   select exists (
     select 1 from public.profiles
-    where id = auth.uid() and role = 'ADMIN'
+    where id = auth.uid() and role = 'ADMIN' and account_status = 'ACTIVE'
   );
 $$;
 
@@ -207,6 +293,7 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.anime enable row level security;
 alter table public.anime_seasons enable row level security;
+alter table public.managed_seasons enable row level security;
 alter table public.episodes enable row level security;
 alter table public.video_sources enable row level security;
 alter table public.watch_history enable row level security;
@@ -219,6 +306,9 @@ alter table public.reports enable row level security;
 alter table public.app_settings enable row level security;
 alter table public.user_settings enable row level security;
 alter table public.notifications enable row level security;
+alter table public.followed_anime enable row level security;
+alter table public.sync_logs enable row level security;
+alter table public.audit_logs enable row level security;
 
 -- RLS POLICIES (IDEMPOTENT DROP/CREATE FOR MIGRATIONS)
 drop policy if exists "Public profiles readable" on public.profiles;
@@ -226,8 +316,8 @@ drop policy if exists "Users insert own profile as USER" on public.profiles;
 drop policy if exists "Users update own profile without role change" on public.profiles;
 drop policy if exists "Admins manage profiles" on public.profiles;
 create policy "Public profiles readable" on public.profiles for select using (true);
-create policy "Users insert own profile as USER" on public.profiles for insert with check (auth.uid() = id and role = 'USER');
-create policy "Users update own profile without role change" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id and role = (select role from public.profiles where id = auth.uid()));
+create policy "Users insert own profile as USER" on public.profiles for insert with check (auth.uid() = id and role = 'USER' and account_status = 'ACTIVE');
+create policy "Users update own profile without role change" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id and role = (select role from public.profiles where id = auth.uid()) and account_status = (select account_status from public.profiles where id = auth.uid()));
 create policy "Admins manage profiles" on public.profiles for all using (public.is_admin());
 
 drop policy if exists "Catalog readable by all" on public.anime;
@@ -240,6 +330,11 @@ drop policy if exists "Admins manage seasons" on public.anime_seasons;
 create policy "Seasons readable by all" on public.anime_seasons for select using (true);
 create policy "Admins manage seasons" on public.anime_seasons for all using (public.is_admin());
 
+drop policy if exists "Managed seasons readable by all" on public.managed_seasons;
+drop policy if exists "Admins manage managed seasons" on public.managed_seasons;
+create policy "Managed seasons readable by all" on public.managed_seasons for select using (true);
+create policy "Admins manage managed seasons" on public.managed_seasons for all using (public.is_admin());
+
 drop policy if exists "Episodes readable by all" on public.episodes;
 drop policy if exists "Admins manage episodes" on public.episodes;
 create policy "Episodes readable by all" on public.episodes for select using (true);
@@ -247,7 +342,7 @@ create policy "Admins manage episodes" on public.episodes for all using (public.
 
 drop policy if exists "Active sources readable" on public.video_sources;
 drop policy if exists "Admins manage video sources" on public.video_sources;
-create policy "Active sources readable" on public.video_sources for select using (status = 'ACTIVE' or public.is_admin());
+create policy "Active sources readable" on public.video_sources for select using (status in ('ACTIVE', 'AVAILABLE') or public.is_admin());
 create policy "Admins manage video sources" on public.video_sources for all using (public.is_admin());
 
 drop policy if exists "Users manage own watch history" on public.watch_history;
@@ -291,3 +386,12 @@ drop policy if exists "Admins insert notifications" on public.notifications;
 create policy "Users read own notifications" on public.notifications for select using (auth.uid() = user_id);
 create policy "Users update own notifications" on public.notifications for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Admins insert notifications" on public.notifications for insert with check (public.is_admin());
+
+drop policy if exists "Users manage own followed anime" on public.followed_anime;
+create policy "Users manage own followed anime" on public.followed_anime for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Admins manage sync logs" on public.sync_logs;
+create policy "Admins manage sync logs" on public.sync_logs for all using (public.is_admin());
+
+drop policy if exists "Admins manage audit logs" on public.audit_logs;
+create policy "Admins manage audit logs" on public.audit_logs for all using (public.is_admin());

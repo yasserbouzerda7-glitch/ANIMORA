@@ -1,0 +1,185 @@
+ANIMORA — ANIVEXA API INTEGRATION + UI IMPROVEMENT MASTER PROMPT
+نسخة شاملة جاهزة لإرسالها إلى Google AI Studio
+
+المهمة:
+افحص مشروع ANIMORA الحالي بالكامل، ثم أصلح وادمج Anivexa API وحسّن قائمة الحلقات وواجهة المستخدم. نفّذ التغييرات فعلياً، ولا تنشئ مشروعاً جديداً ولا تحذف ميزات.
+
+API BASE URL:
+https://anivexa-api-lmg8.onrender.com
+Documentation:
+https://anivexa-api-lmg8.onrender.com/docs
+Repository:
+https://github.com/walterwhite-69/Anivexa-API
+
+1. قواعد المحافظة على المشروع
+- افحص ملفات المشروع، navigation، repositories، ViewModels، player، networking، models، database، admin settings.
+- حدد السبب الفعلي لفشل اتصال Anivexa أو ظهور 0 episodes.
+- حافظ على جميع الميزات والشاشات والمصادر الحالية، ومنها Supabase وأي مزود آخر.
+- لا تغيّر تسجيل الدخول أو قاعدة البيانات أو ميزات لا علاقة لها بهذا العمل.
+- لا تفترض schemas أو class names غير موجودة؛ افحص الكود والresponses الفعلية.
+- لا تدّع نجاح اختبارات لم تنفذ.
+- لا تتجاوز DRM أو حماية أو access controls؛ استخدم responses والمحتوى الذي يسمح المزود بالوصول إليه.
+
+2. مسارات Anivexa الموثقة
+Base URL: https://anivexa-api-lmg8.onrender.com
+
+GET /map/{anilistId}
+يعيد mapping للمعرفات عبر المنصات. AniList ID هو الهوية الأساسية المطلوبة.
+
+GET /episodes/{anilistId}
+قائمة حلقات جميع المصادر، وقد تستغرق بسبب جمع عدة مزودين.
+
+GET /episodes/{provider}/{anilistId}
+قائمة حلقات مصدر محدد.
+
+GET /episodes/{provider1}/{provider2}/{anilistId}
+قائمة من مزودين محددين.
+
+المزودون المذكورون في API:
+anihq, reanime, anikoto, animegg, animenosub, anizone, aniwaves, pahenime, kaa, animedunya, animeonsen, anipm, animeheaven.
+
+GET /watch/{provider}/{anilistId}/{sub|dub}/{provider}-{ep}
+مسار مشاهدة حلقة حسب صيغة الوثائق. تحقق من response/schema الفعلي قبل استعماله.
+
+GET /stream/reanime/{id}/{sub|dub}/{ep}
+مسار موثق يعيد redirect إلى HLS؛ لا تفترض توفره لكل الأنميات.
+
+لا تستخدم MAL ID أو Kitsu ID بدل AniList ID في مسارات Anivexa إلا إذا وثائق المسار المحدد تطلب ذلك.
+
+3. أصلح الاتصال
+- Base URL قابل للتعديل من admin settings مع القيمة أعلاه افتراضياً.
+- تحقق من URL و trailing slash.
+- network calls خارج Main/UI thread.
+- cancellation عند مغادرة الشاشة.
+- connect timeout نحو 15 ثانية.
+- read timeout 45–60 ثانية.
+- إجمالي timeout نحو 60 ثانية قابل للتعديل.
+- Render المجاني قد يحتاج وقتاً للاستيقاظ بعد الخمول؛ اعرض cold-start/loading state بدلاً من timeout سريع.
+- retry محدود 2-3 مرات للأخطاء المؤقتة (timeout و5xx) مع exponential backoff/jitter؛ لا تكرر أخطاء 4xx بلا داعٍ.
+- لا تنفذ retries أو requests لكل providers بلا حدود.
+- اعرض تصنيف الأخطاء: timeout، offline، HTTP، invalid response، empty result، provider unavailable.
+- لا تخزن أخطاء مؤقتة كأنها empty results لفترة طويلة.
+- لا تعرض 0 episodes إذا فشل الاتصال.
+- سجّل debugging مفيد دون أسرار أو tokens.
+
+4. استراتيجية جلب الحلقات
+- افحص الربط الحالي وأصلح السبب بدل استبداله عشوائياً.
+- استخدم cache عند توفر بيانات صالحة، واعرضها ثم حدّثها في الخلفية.
+- لا تجعل 13 مزوداً شرطاً لظهور أول نتائج.
+- ابدأ بمصادر محددة/مفعّلة، مع concurrency محدود (مثلاً 3).
+- إذا تعثر endpoint الكلي، استخدم filtered endpoints الموثقة كfallback للمصادر المحددة والمفعّلة، دون invent routes.
+- deduplicate/in-flight requests لنفس AniList ID/provider.
+- provider-specific cache keys.
+- لا تجعل empty result مرادفاً لفشل الاتصال.
+- لا تدمج حلقات مختلفة لمجرد تشابه الاسم.
+- احتفظ برقم الحلقة، عنوانها إن وجد، track إن وجد، المصدر، والmetadata الحقيقية من API.
+- حافظ على الاختلافات بين مصادر الصوت/الترجمة عند الحاجة.
+- لا تخمن الموسم أو episode numbering إن لم تدعمه البيانات.
+- cache، refresh، fallback، cancellation يجب أن تكون مستقلة لكل مزود.
+
+5. Models موحدة وفق response الحقيقي
+أنشئ/حدّث models بعد فحص response الحقيقي، تشمل مفاهيم:
+- AniList ID
+- provider results
+- episodes
+- fetched timestamp
+- cache state
+- overall status/warnings
+لكل provider: loading/success/empty/failed/timeout، episodes، error category، timestamp، retry availability.
+لكل episode: stable key، رقم الحلقة/المصدر، title إن وجد، audio/sub/dub إن وجد، provider، watch metadata الفعلية.
+لا تفرض أسماء JSON أو fields غير موجودة.
+
+6. تحسين Anime Details وقائمة الحلقات
+- إصلاح عرض الحلقة صفر وعدم ظهور النتائج.
+- فصل جلب الحلقات عن الوصف والشخصيات والأنميات المرتبطة.
+- العدد بناء على النتائج الفعلية.
+- اختيار مصدر عند توفر عدة مصادر.
+- عرض Sub/Dub فقط إذا كانت بياناته موجودة.
+- مصدر selector واضح وبسيط.
+- بحث في القائمة الطويلة عند الحاجة.
+- ترتيب تصاعدي/تنازلي.
+- حفظ scroll state والepisode/source selection عند العودة من player.
+- لا تعيد تحميل كامل الشاشة عند تبديل المصدر.
+- empty/loading/error حالات منفصلة.
+- زر Retry.
+- لا تعرض رسالة «لا توجد حلقات» عند timeout أو network failure.
+- دعم RTL والعربية والإنجليزية.
+- stable lazy-list keys، لا تستخدم index كkey.
+- حافظ على جميع عناصر الشاشة الحالية.
+
+7. Player
+- افحص Media3 وWebView/embed الموجودين وحافظ على ما هو مناسب.
+- افحص response فعلياً قبل اختيار player.
+- لا تمرر HTML embed إلى Media3 كأنه HLS/MP4.
+- لا تمرر direct stream إلى WebView بلا داعٍ.
+- Direct media المسموح: Media3 حسب النوع الحقيقي HLS/DASH/MP4.
+- Embed: WebView آمن، permissions محدودة، navigation restrictions، fullscreen.
+- لا تتجاوز DRM أو anti-bot أو protections.
+- لا تعتبر watch API response دليلاً على أن playback verified.
+- loading/error/timeout/retry state.
+- فشل provider لا يعطل بقية المصادر.
+- حافظ على lifecycle وplayer state حسب architecture الحالية.
+
+8. أداء الواجهة وسلاستها
+- لا تغيّر UI framework.
+- افحص recompositions أو framework equivalents.
+- قلل recompositions غير الضرورية.
+- lazy lists، stable keys، contentType عند ملاءمتها.
+- استخدم image cache الموجود وplaceholder/error states.
+- لا تحمّل القائمة كاملة أو الصور كلها دفعة واحدة.
+- animations خفيفة.
+- تجنب blocking main thread، duplicate requests، memory leaks.
+- الهدف شعور سلس بحسب refresh rate الجهاز (60/90/120/144Hz)، لا تفرض معدل ولا تدّعي FPS دون profiling.
+- لا تعرض FPS counter.
+
+9. Admin Anivexa diagnostics
+حسن القسم الحالي دون حذف settings:
+- Enable/disable.
+- Base URL + save.
+- Test connection.
+- Last test timestamp.
+- HTTP status وزمن الاستجابة إذا توفر.
+- API reachable وepisodes response valid بشكل منفصل عن playback verification.
+- test AniList ID.
+- اختبار provider محدد.
+- episodes test وwatch test منفصلان.
+- provider status: success/empty/error/timeout/not tested.
+- error details expandable.
+- retry provider.
+- rate-limit الاختبارات ولا تجعلها تعمل باستمرار.
+- Copy test summary.
+- لا تعطل أو تحذف Synl.dev أو مصادر أخرى.
+- الاختبار لا يتجاوز حماية المصدر.
+
+10. تحسين UI
+- حافظ على ANIMORA design identity والألوان والتنقل.
+- تحسين Anime Details وepisode list فقط مع إصلاحات عامة صغيرة.
+- loading skeleton، provider selector، error/empty/loading منفصلة.
+- retry button.
+- RTL alignment، typography، spacing، contrast، hit areas.
+- التفاصيل التقنية في expandable section لا في واجهة المستخدم العادية.
+- لا تجعل UI تبدو لوحة debugging.
+- لا تحذف الميزات أو الشاشات.
+
+11. Tests
+API: mapping، all episodes، provider-specific episodes، watch route وفق response، invalid ID، empty، timeout، offline، 4xx، 5xx، invalid JSON، cold start، retry limits.
+UI: loading، success، empty، timeout، retry، switching provider، return from player حفظ scroll.
+Player: direct-media supported، embed، unsupported، error/retry.
+Performance: recompositions، scrolling، images، duplicate network requests.
+لا تدّع playback test إذا لم يحدث على جهاز/بيئة حقيقية.
+
+12. تنفيذ ونتائج
+نفذ التعديلات فعلياً، لا تكتف بخطة.
+في النهاية اذكر:
+- الملفات التي تغيرت/أضيفت.
+- سبب المشكلة الذي تم اكتشافه.
+- كيفية جلب الحلقات الآن.
+- timeout/retry/cache/fallback.
+- اختيار source والplayer handoff.
+- الاختبارات المنفذة ونتائجها.
+- الاختبارات التي لم تتم ولماذا.
+- build result إن أمكن.
+- لا تختلق نتائج ولا تحذف ميزات ولا تضع secrets داخل code.
+
+الهدف النهائي:
+ANIMORA يدمج Anivexa API عبر Base URL المذكور، يجلب حلقات من المصادر التي تعيد نتائج فعلية، يعزل فشل كل provider، يوضح الحالات بشكل مفهوم، يعالج Render cold start والtimeouts، يتيح اختيار المصدر والتعامل المناسب مع player، ويحسن UI وقائمة الحلقات وسلاسة التطبيق مع المحافظة على المشروع الحالي بالكامل.

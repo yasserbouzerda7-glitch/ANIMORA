@@ -1,0 +1,144 @@
+ANIMORA — SYLN API INTEGRATION (SAFE, TESTABLE, MODULAR)
+
+OBJECTIVE
+Integrate Syln.dev as an optional, independently managed data/source provider into the EXISTING ANIMORA Android project. First verify the current Syln API documentation and endpoints, plan limitations, response schemas, and permitted usage. Do not assume endpoints or invent API behavior. If the provider cannot be verified or legally/technically used, implement a disabled, clearly documented integration scaffold and report what is missing.
+
+IMPORTANT PROJECT RULES
+- Work in the existing ANIMORA project. Do not rebuild it from scratch.
+- Do not remove or break existing AniList/Jikan integrations, Room database, player, downloads, authentication, community, admin panel, navigation, or existing source providers.
+- Keep Syln integration modular and independently switchable.
+- Do not hardcode secrets. If a key is required, use the project's secure configuration pattern and never expose secrets in logs or repository files.
+- Only use video sources and embedding methods that the provider permits for use in this application. Do not bypass DRM, authentication, access controls, or provider restrictions.
+- Do not claim successful runtime testing unless the API was actually tested and the project was actually built.
+
+1. AUDIT BEFORE IMPLEMENTATION
+Inspect the current ANIMORA project:
+- Source-provider architecture and interfaces.
+- StreamingSourceRepository and current source models.
+- Anime identifiers and AniList ID mapping.
+- Anime detail and episode models.
+- PlayerViewModel and Media3/ExoPlayer setup.
+- Room database, migrations, cache, and persistence.
+- Admin settings and source controls.
+- Network stack and coroutine patterns.
+
+Identify the best extension point for a new provider. Avoid unnecessary architecture rewrites.
+
+2. VERIFY SYLN
+Before writing integration code, verify Syln's official documentation and actual API behavior:
+- Base URL and endpoints.
+- Required parameters and identifier formats.
+- Anime search and matching.
+- Episode/list retrieval.
+- Video/source retrieval, if officially available and permitted.
+- Authentication or API key requirements.
+- Free-plan limits and quality limitations.
+- Error response format.
+- Usage and embedding restrictions.
+
+Do not fabricate endpoints, headers, JSON fields, or limits. If documentation is inaccessible, clearly report that and do not guess.
+
+3. CREATE A MODULAR PROVIDER
+If verified and permitted, implement a Syln provider that conforms to ANIMORA's existing source-provider architecture.
+- Isolate provider-specific networking and parsing.
+- Use the existing networking conventions where possible.
+- Handle request timeouts, errors, cancellation, and retry policy carefully.
+- Respect rate limits.
+- Avoid duplicate requests.
+- Do not retry indefinitely.
+- Do not expose API keys or sensitive details in logs.
+- Use typed models and robust parsing.
+- Handle missing, malformed, or unexpected fields gracefully.
+
+4. MATCH ANIME SAFELY
+Use ANIMORA's existing anime identifiers, particularly AniList IDs, only if the Syln API officially supports that mapping.
+- Confirm the match before associating results with an anime.
+- Avoid title-only matches when they could associate the wrong series.
+- Handle alternate titles, sequels, OVAs, specials, movies, and seasons carefully.
+- Display an unmatched state instead of silently linking incorrect episodes.
+- Do not overwrite catalog data automatically.
+
+5. EPISODE LIST AND SOURCE UI
+Integrate the verified results into the existing anime detail and episode-selection flow:
+- Preserve the existing UI and design unless a small integration UI is necessary.
+- Show episodes only when verified data is available.
+- Clearly distinguish provider results from locally stored or other providers' data.
+- Use sensible loading, empty, unavailable, and error states.
+- Allow the user to retry failed requests.
+- Keep the integration independently disableable.
+- Avoid duplicate episodes and duplicate source entries.
+
+6. PLAYER COMPATIBILITY
+Only pass source URLs or supported playback references to ANIMORA's existing player when the provider explicitly permits playback/embedding and the format is supported.
+- Support formats the existing player can legitimately handle, such as authorized HLS or direct media URLs, if actually supplied and permitted.
+- Do not assume an iframe/embed page can be converted into a direct media URL.
+- Do not bypass restrictions or extract protected stream URLs.
+- Preserve existing player controls, subtitles, audio selection, playback progress, and error handling.
+- If a source cannot be played by the existing player, explain that in a clear UI message rather than silently failing.
+
+7. CACHE AND PERFORMANCE
+- Use the existing cache architecture where practical.
+- Cache metadata and episode lists only for a reasonable duration consistent with provider policy.
+- Do not cache protected video content or data the provider prohibits caching.
+- Deduplicate requests.
+- Use stale-while-revalidate only where permitted and appropriate.
+- Respect provider rate limits and cache headers when available.
+- Avoid redundant refreshes while navigating.
+- Preserve locally available information when network requests fail.
+
+8. ADMIN PANEL CONTROLS
+Add Arabic RTL controls to ANIMORA's existing admin panel, if appropriate:
+- Enable/disable Syln integration.
+- Show provider connection/test status based on an actual test.
+- Display last successful synchronization/test time if recorded.
+- Display documented quota/limit information only after verifying it.
+- Offer a safe test connection action.
+- Configure provider preferences supported by the verified API.
+- Provide clear Arabic error and success messages.
+- Do not present unverified quotas or fabricated status.
+- Keep admin authorization enforced by the existing secure system.
+
+9. SETTINGS AND USER EXPERIENCE
+- Make provider activation/deactivation safe.
+- Avoid disrupting the user's currently selected source.
+- Provide sensible fallback to existing providers when Syln is unavailable, but do not silently switch to unauthorized sources.
+- Make failure states informative without excessive notifications.
+- Preserve the existing ANIMORA visual design and navigation.
+
+10. SECURITY AND DATABASE
+- Use safe migrations only if genuinely required.
+- Preserve existing data.
+- Do not weaken RLS or backend authorization.
+- Avoid storing secrets in client code, APK assets, logs, or committed files.
+- Validate all provider data before storing or displaying it.
+- Handle malformed URLs and data safely.
+- Do not create duplicate or inconsistent records.
+
+11. TEST AND BUILD
+Test where tools and project environment allow:
+- Provider parsing using verified sample responses.
+- API errors, timeouts, and cancellation.
+- Rate-limit handling.
+- Anime identifier matching.
+- Episode-list behavior.
+- Player compatibility for permitted source types.
+- Cache behavior and duplicate request prevention.
+- Enable/disable behavior.
+- Fallback behavior.
+- Admin permission checks and Arabic RTL controls.
+- Existing features remain intact.
+
+Build the existing Android project and generate an APK only if the build environment supports it. Do not claim tests or builds that were not performed.
+
+12. FINAL REPORT IN ARABIC
+Report:
+- Syln documentation and endpoint verification status.
+- What integration was actually implemented.
+- Files changed.
+- Any configuration or secrets the user must supply.
+- Whether playback-source integration was verified and permitted.
+- Tests actually performed.
+- Build status and APK path if generated.
+- Remaining limitations.
+
+CRITICAL: Do not stop at a mockup or merely provide a plan if the verified API can be integrated. Implement the integration in the existing project, but if API details or permitted use cannot be verified, do not invent functionality; implement only a safe scaffold and clearly explain the limitation.

@@ -1,0 +1,176 @@
+ANIMORA — ANIMEDOC API INTEGRATION & REAL PLAYBACK TEST
+======================================================
+
+IMPORTANT EXPECTATION
+This integration can make AnimeDoc episode playback work, but it cannot guarantee that every episode will play. Actual playback depends on AnimeDoc returning a valid, accessible media URL, the source not being VIP-locked, network availability, and compatibility with ANIMORA's existing player. Do not report success until a real episode has played on a device.
+
+PROJECT
+ANIMORA Android anime application
+
+GOAL
+Integrate AnimeDoc as an additional anime and episode source alongside the existing Anivexa integration. Preserve the current application and all existing features.
+
+OFFICIAL DOCUMENTATION
+https://www.animedoc.cloud/docs/live-api
+
+API BASE
+https://api.animedoc.cloud
+
+API PREFIX
+/api/v2/anime/
+
+AUTHENTICATION
+Header: X-API-Key
+Secret name: ANIMEDOC_API_KEY
+
+SECURITY — REQUIRED
+1. The API key has been exposed in a chat/image. For safety, rotate/revoke that key and create a new one before production use.
+2. Store the replacement key only in a secure server-side secret store.
+3. Do not put the key in Kotlin, Android resources, BuildConfig, APK assets, local preferences, logs, GitHub, or any client-side code.
+4. Route requests through an existing secure backend. If ANIMORA already uses Supabase, use a Supabase Edge Function and store ANIMEDOC_API_KEY as an Edge Function secret.
+5. Never return the key to the Android client.
+6. Do not assume a client-side Google AI Studio Secret automatically becomes available to a deployed Android app or Supabase function. Configure the secret in the actual runtime that makes the request.
+
+PHASE 1 — INSPECT BEFORE EDITING
+1. Inspect the complete existing ANIMORA architecture.
+2. Identify the current Anivexa API client, repositories, anime models, episode models, player implementation, subtitle handling, Supabase setup, and admin diagnostics.
+3. Identify how the app maps an anime to AniList IDs or other IDs.
+4. Do not assume AnimeDoc subjectId or detailPath is interchangeable with AniList IDs.
+5. Report the proposed files and changes before making broad modifications.
+6. Do not rebuild the app, redesign screens, or remove existing features.
+
+PHASE 2 — IMPLEMENT ALL DOCUMENTED ANIME ENDPOINTS
+Use the exact request methods, parameter names, request bodies, and response schemas from the live documentation. Do not invent response fields.
+
+Base prefix: /api/v2/anime/
+
+GET /home/
+GET /section/
+GET /trending/
+GET /browse/
+POST /suggest/
+POST /search/
+GET /detail/
+GET /media-sources/
+GET /stream-file/
+
+Known documented request fields shown in the documentation include:
+- section: id, section, genre, kind, country, year, sort
+- trending: page, perPage
+- browse: channelId, sort, genre, page, perPage
+- suggest: keyword, perPage
+- search: keyword, page, perPage, subjectType
+- detail: detailPath
+- media-sources: detailPath, subjectId, season, episode
+- stream-file: video URL parameter as specified by the official documentation
+
+Verify every parameter and response schema against:
+https://www.animedoc.cloud/docs/live-api
+
+Do not infer undocumented fields or assume every endpoint has the same response format.
+
+PHASE 3 — ANIME MAPPING
+1. Implement an explicit mapping layer between ANIMORA's anime records and AnimeDoc records.
+2. Store AnimeDoc's detailPath and subjectId when returned.
+3. Do not pass an AniList ID as detailPath or subjectId unless the API documentation or a verified response confirms that mapping.
+4. If no reliable mapping exists, show that AnimeDoc cannot resolve that title and fall back to Anivexa.
+5. Avoid duplicate anime and episode entries when both providers return the same content.
+
+PHASE 4 — EPISODE RESOLUTION AND PLAYBACK
+When a user selects an episode:
+1. Resolve the correct AnimeDoc detailPath and subjectId.
+2. Request media-sources using the exact required parameters for the selected season and episode.
+3. Parse the actual response schema safely.
+4. Detect empty, invalid, expired, inaccessible, or VIP-locked URLs.
+5. Parse subtitle tracks only when they are actually returned.
+6. Determine the media format and MIME type where available.
+7. Pass only compatible direct media URLs to the existing ANIMORA player.
+8. Preserve existing Media3 player controls and subtitle functionality.
+9. Handle redirects, headers, cookies, referer requirements, and user-agent requirements only when documented and legally permitted.
+10. Do not assume all returned links are HLS or that all links are directly playable.
+11. Do not route playback through AnimeDoc Stream Proxy on the free plan.
+12. Do not claim playback works merely because media-sources returned HTTP 200.
+
+PHASE 5 — ANIVEXA FALLBACK
+1. Keep Anivexa fully functional.
+2. Treat AnimeDoc as an additional provider.
+3. If AnimeDoc has no mapping, no playable source, a VIP-locked result, or a request failure, try the existing Anivexa resolution workflow.
+4. Avoid infinite retries and duplicate requests.
+5. Explain provider failures in admin diagnostics, not with confusing technical messages to ordinary users.
+
+PHASE 6 — REQUEST LIMITS AND CACHING
+The AnimeDoc free plan is documented as limited to 20 API requests per day. Design testing and caching accordingly.
+1. Cache anime details and search results for reasonable periods.
+2. Cache media-source results only for a short, configurable period because links may expire.
+3. Do not cache failed responses as successful data.
+4. Debounce search suggestions.
+5. Avoid duplicate requests for the same title/episode.
+6. Respect rate-limit responses and stop repeated retries when quota is exhausted.
+7. Do not call every endpoint automatically on app startup.
+
+PHASE 7 — ADMIN DIAGNOSTICS
+Add or extend an admin-only diagnostics screen showing:
+- Secure backend reachable/not reachable
+- AnimeDoc API response status
+- Search request status
+- Detail request status
+- Media-sources request status
+- HTTP status and latency
+- Number of returned sources
+- Number of non-empty candidate URLs
+- Number of URLs that passed a basic reachability check
+- Whether subtitle tracks were returned
+- Last error and timestamp
+- Whether actual playback was tested on a device
+
+Never display the API key or sensitive request headers.
+
+Clearly distinguish:
+- API request succeeded
+- Response parsed successfully
+- Candidate URL found
+- Candidate URL reachable
+- Actual video playback succeeded
+
+These are different levels of success.
+
+PHASE 8 — TEST PLAN
+Use a small number of requests because the free plan has a daily limit.
+
+Test in this order:
+1. Secure backend can read ANIMEDOC_API_KEY without exposing it to the client.
+2. One search request returns valid JSON.
+3. One anime detail request returns the documented detail structure.
+4. Confirm detailPath and subjectId are stored correctly.
+5. Request media-sources for one episode.
+6. Inspect the returned sources and identify whether they are VIP-locked or empty.
+7. Test one eligible direct URL with the existing ANIMORA player on a real Android device.
+8. Test playback start, pause, seek forward, seek backward, and subtitle selection if subtitles exist.
+9. Test one additional episode only if quota permits.
+10. Test fallback to Anivexa when AnimeDoc has no playable source.
+
+If no real device playback test was performed, state that clearly. Do not mark playback as verified.
+
+PHASE 9 — PRESERVE THE APPLICATION
+- Preserve all current screens and navigation.
+- Preserve login/profile, library, downloads, community, notifications, admin features, and existing player.
+- Do not remove Anivexa.
+- Do not change unrelated database tables or policies.
+- Do not introduce a second duplicate player or duplicate repository layer.
+- Keep code changes minimal and consistent with the existing architecture.
+
+FINAL REPORT REQUIRED
+After implementation, provide:
+1. Files inspected.
+2. Files created or modified.
+3. Backend/Edge Function configuration steps still required.
+4. Confirmation that the API key is not in the Android APK or repository.
+5. Endpoint tests performed and their results.
+6. Whether a real episode source was returned.
+7. Whether the source was direct-playable or required unsupported/proxy behavior.
+8. Whether actual video playback was tested on a real Android device.
+9. Remaining errors and limitations.
+
+Do not claim that all episodes work. The only valid confirmation is successful playback of an actual eligible episode inside ANIMORA on a real device.
+
+END OF INSTRUCTIONS

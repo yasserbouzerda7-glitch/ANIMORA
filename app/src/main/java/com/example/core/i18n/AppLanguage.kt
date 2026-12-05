@@ -6,7 +6,9 @@ enum class AppLanguage(val code: String, val displayName: String, val isRtl: Boo
   FR("fr", "Français", false);
 
   companion object {
-    fun fromCode(code: String?): AppLanguage =
-      entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: AR
+    fun fromCode(code: String?): AppLanguage {
+      val base = code?.trim()?.substringBefore('-')?.substringBefore('_')
+      return entries.firstOrNull { it.code.equals(base, ignoreCase = true) } ?: AR
+    }
   }
 }

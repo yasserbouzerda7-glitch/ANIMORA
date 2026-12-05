@@ -10,8 +10,10 @@ import com.example.data.repository.AnimeCatalogRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class SearchUiState(
@@ -27,6 +29,11 @@ data class SearchUiState(
 class SearchViewModel(private val catalogRepository: AnimeCatalogRepository) : ViewModel() {
   private val _uiState = MutableStateFlow(SearchUiState())
   val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+  val searchHistory: StateFlow<List<String>> =
+    catalogRepository
+      .observeSearchHistory()
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
   private var searchJob: Job? = null
   private var lastAppliedPresetKey: String? = null
@@ -79,8 +86,24 @@ class SearchViewModel(private val catalogRepository: AnimeCatalogRepository) : V
     searchJob =
       viewModelScope.launch {
         delay(380L)
+        if (query.trim().length >= 2) {
+          catalogRepository.recordSearchQuery(query)
+        }
         executeSearch(reset = true)
       }
+  }
+
+  fun selectHistoryQuery(query: String) {
+    _uiState.value = _uiState.value.copy(filter = _uiState.value.filter.copy(query = query))
+    executeSearch(reset = true)
+  }
+
+  fun deleteHistoryQuery(query: String) {
+    viewModelScope.launch { catalogRepository.deleteSearchQuery(query) }
+  }
+
+  fun clearSearchHistory() {
+    viewModelScope.launch { catalogRepository.clearSearchHistory() }
   }
 
   fun updateFilter(newFilter: SearchFilter) {

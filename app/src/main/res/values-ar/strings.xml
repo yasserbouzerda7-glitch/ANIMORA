@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">ANIMORA</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_discover">استكشف</string>
+    <string name="nav_library">مكتبتي</string>
+    <string name="nav_community">المجتمع</string>
+    <string name="nav_account">حسابي</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="language_setting">لغة الواجهة</string>
+    <string name="language_live_note">تغيّر النصوص واتجاه الواجهة فوراً في كامل التطبيق وتتزامن مع إعدادات لغة التطبيق في النظام.</string>
+    <string name="lang_english">English</string>
+    <string name="lang_french">Français</string>
+    <string name="lang_arabic">العربية</string>
+    <string name="layout_direction_ltr">اتجاه الواجهة: من اليسار إلى اليمين (LTR)</string>
+    <string name="layout_direction_rtl">اتجاه الواجهة: من اليمين إلى اليسار (RTL)</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_menu">القائمة</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_ok">حسناً</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="notifications_title">الإشعارات</string>
+    <string name="downloads_title">التنزيلات</string>
+    <string name="episodes_title">الحلقات</string>
+    <string name="terms_of_service">شروط الاستخدام</string>
+    <string name="privacy_policy">سياسة الخصوصية</string>
+    <string name="terms_of_service_body">يوفر تطبيق ANIMORA استعراض كتالوج الأنمي عبر AniList وJikan، ويشغّل فقط مصادر البث المرخصة أو التضمينات الرسمية التي يعتمدها مشرفو المنصة مع الالتزام بقواعد المجتمع.</string>
+    <string name="privacy_policy_body">تعتمد المصادقة على Google Credential Manager وSupabase Auth. يتم حفظ ومزامنة معرف الحساب والاسم والنبذة والمكتبة وتقدم المشاهدة والتفضيلات فقط دون مغادرة بيانات الاعتماد الخاصة لجهازك.</string>
 </resources>

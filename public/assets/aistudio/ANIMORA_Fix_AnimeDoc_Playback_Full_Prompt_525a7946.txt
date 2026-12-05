@@ -1,0 +1,221 @@
+ANIMORA — إصلاح تشغيل فيديوهات AnimeDoc وتحليل مسار التشغيل بالكامل
+===============================================================
+
+اقرأ هذا الطلب كاملاً قبل تعديل أي ملف. المطلوب إصلاح تشغيل الحلقات فعلياً داخل المشروع الحالي، وليس إعادة بناء التطبيق أو تغيير تصميمه.
+
+السياق المؤكد من المشروع والاختبار:
+-----------------------------------
+1) المشروع Android/Kotlin ويستخدم Jetpack Compose وMedia3/ExoPlayer.
+2) توجد بالفعل طبقة AnimeDoc في:
+   - core/provider/animedoc/AnimeDocClient.kt
+   - core/provider/animedoc/AnimeDocModels.kt
+   - core/provider/animedoc/AnimeDocResponseParser.kt
+   - core/provider/animedoc/AnimeDocMappingStore.kt
+   - core/provider/animedoc/AnimeDocVideoProvider.kt
+   - data/repository/StreamingSourceRepository.kt
+   - core/player/VideoProvider.kt
+   - ui/screens/player/PlayerScreen.kt
+   - ui/screens/player/PlayerViewModel.kt
+   - core/health/SourceHealthChecker.kt
+   - ui/screens/admin/AdminAnimeDocCard.kt
+3) يوجد Supabase Edge Function باسم animedoc-proxy. رابطها المضبوط في التطبيق:
+   https://omzyjcwhcahhqhirxbyv.supabase.co/functions/v1/animedoc-proxy
+4) الوسيط أصبح يستقبل صيغة التطبيق الأصلية:
+   POST JSON:
+   {
+     "action": "search",
+     "params": { "keyword": "Attack on Titan", "page": 1, "perPage": 10 }
+   }
+   وكذلك:
+   {
+     "action": "media-sources",
+     "params": {
+       "detailPath": "...",
+       "subjectId": "...",
+       "season": 1,
+       "episode": 1
+     }
+   }
+   لا تغيّر هذه الصيغة في التطبيق من دون سبب موثق.
+5) نتيجة اختبار لوحة الإدارة الأخيرة:
+   - HTTP 200
+   - البحث نجح.
+   - تحليل الاستجابة نجح.
+   - تم العثور على رابط مرشح.
+   - تم العثور على مصدرين، وحُفظ رابطان.
+   - الرابطان القابلان للوصول: 0.
+   - التشغيل الفعلي على الجهاز: فشل.
+   هذا يعني أن نجاح API والبحث لا يثبت أن الفيديو صالح للتشغيل. يجب فحص كل مرحلة على حدة.
+6) AnimeDoc free plan: لا تستخدم endpoint stream-file كوسيلة التفاف على الخطة المجانية، ولا تمرر الفيديو عبر Stream Proxy المدفوع. استخدم فقط روابط التشغيل المباشرة التي تسمح بها الخطة، ولا تتجاوز VIP أو DRM أو الحماية أو القيود الجغرافية/الاشتراك.
+7) لا تفترض أن كل AnimeDoc response يعيد MP4 أو M3U8. قد يعيد صفحة embed أو رابطاً غير مباشر أو رابطاً مؤقتاً أو رابطاً يتطلب headers. لا تعتبر أي URL قابلاً للتشغيل قبل التحقق منه.
+
+الهدف النهائي:
+--------------
+عند فتح أنمي ثم اختيار حلقة:
+- يطلب التطبيق مصادر الحلقة الصحيحة باستخدام mapping صحيح بين AniList animeId وبين AnimeDoc subjectId وdetailPath.
+- يحلل الاستجابة الفعلية ويستخرج روابط الفيديو المرشحة الصحيحة.
+- يتحقق من صلاحية كل مرشح بطريقة لا تستهلك حصصاً إضافية غير لازمة.
+- يمرر URL وheaders المسموح بها إلى Media3/ExoPlayer.
+- يجرب المصدر التالي تلقائياً إذا فشل المصدر السابق.
+- يعرض للمستخدم رسالة واضحة إذا لم يوجد رابط مباشر صالح، مع سبب تقني مفيد في لوحة التشخيص.
+- لا يعرض نجاح التشغيل إلا بعد بدء تشغيل الفيديو فعلياً (STATE_READY ثم تقدم playback أو إشارة تشغيل مناسبة)، وليس لمجرد HTTP 200.
+
+قواعد صارمة قبل التعديل:
+------------------------
+A) افحص المشروع كاملاً والملفات المذكورة، واقرأ الكود الحالي قبل كتابة أي تغيير.
+B) لا تحذف أي ميزة موجودة، ولا تعِد تصميم الواجهة، ولا تغيّر تسجيل الدخول أو Supabase أو قاعدة البيانات إلا إذا أثبتت ضرورة مباشرة.
+C) لا تستبدل Anivexa. يجب أن يبقى Anivexa موجوداً ويستمر كـ fallback إذا فشل AnimeDoc.
+D) لا تغيّر API key ولا تضعه داخل APK أو BuildConfig أو ملفات Kotlin أو Git. المفتاح يبقى في Supabase Function Secrets باسم ANIMEDOC_API_KEY فقط.
+E) لا تضع روابط فيديو وهمية أو hardcoded، ولا تعتبر رابط صفحة موقع فيديو مباشراً.
+F) لا تخمّن بنية JSON. سجّل/اعرض بنية الاستجابة المنقحة بعد إخفاء tokens والمفاتيح والروابط الحساسة إن لزم، ثم اكتب parser بناءً على الحقول الحقيقية التي تدعمها استجابة AnimeDoc.
+G) لا تنفذ طلبات بحث أو مصادر تلقائية متكررة عند فتح التطبيق. احترم حصة AnimeDoc اليومية 20 طلباً، وفعّل caching/deduplication الموجود.
+H) لا تطبع API keys أو Authorization headers أو cookies أو query tokens في Logcat أو لوحة الإدارة.
+I) حافظ على HTTPS فقط، ولا تسمح بـ cleartext HTTP في الإنتاج.
+J) لا تحاول تجاوز DRM أو تسجيل الدخول المدفوع أو VIP أو القيود التي يفرضها مالك المصدر. إذا كان الرابط غير متاح مجاناً، اعرض السبب وانتقل لمصدر قانوني آخر.
+
+خطة الفحص الإلزامية:
+--------------------
+المرحلة 1 — تتبع دورة التشغيل end-to-end
+1. ابدأ من AnimeDetailScreen/AnimeDetailViewModel عند اختيار الحلقة.
+2. تتبع استدعاء StreamingSourceRepository.
+3. تتبع استدعاء AnimeDocVideoProvider.resolveSourcesForEpisode().
+4. تتبع resolveOrDiscoverMapping():
+   - ما هو animeId المستخدم؟
+   - ما العنوان الذي أرسل إلى AnimeDoc search؟
+   - ما subjectId وdetailPath اللذان اختيرا؟
+   - هل يوجد تطابق عنوان/سنة/نوع صحيح؟
+   - هل تم حفظ mapping قديم أو خاطئ؟
+5. تتبع AnimeDocClient.fetchMediaSources():
+   - تحقق من detailPath وsubjectId وseason وepisode.
+   - تحقق من أن endpoint وطريقة GET/POST والـ params مطابقة لتوثيق AnimeDoc.
+   - تحقق من parsing للـ proxy envelope قبل parsing بيانات AnimeDoc.
+6. تتبع AnimeDocResponseParser.parseMediaSources():
+   - ما هي المفاتيح الفعلية في JSON التي تحتوي المصادر؟
+   - هل parser يبحث فقط في downloads/sources/streams/mediaSources/files/list/items بينما المصدر يستخدم اسماً آخر؟
+   - هل الرابط موجود داخل كائن متداخل لم يتم اجتيازه؟
+   - هل يتم إسقاط روابط صالحة بسبب MIME/format غير موجود أو امتداد غير ظاهر في URL؟
+   - هل يتم إسقاط الروابط بسبب isVip/free/locked أو expiry parsing بصورة خاطئة؟
+   - هل كل candidate لديه invalidReason واضح؟
+7. تتبع AnimeDocVideoProvider:
+   - هل playableDirectCandidates فارغة؟
+   - إذا لم تكن فارغة، هل يتم إرجاعها فعلاً إلى StreamingSourceRepository؟
+   - هل يتم حفظ VideoSourceEntity برابط صحيح ونوع صحيح؟
+8. تتبع PlayerViewModel وPlayerScreen وVideoProvider وتهيئة ExoPlayer:
+   - هل يتم تمرير playbackUri نفسه أم source.url مختلف؟
+   - هل playbackHeaders تصل إلى DataSource.Factory؟
+   - هل يتم تعيين MIME type بشكل صحيح عند الروابط التي لا تحتوي امتداداً؟
+   - هل يتم دعم HLS وDASH وMP4 في dependencies الحالية؟
+   - هل يتم تهيئة MediaItem مع headers وsubtitles بشكل صحيح؟
+   - هل يتم استدعاء prepare() ثم play()؟
+   - هل يتم التعامل مع Player.STATE_IDLE / BUFFERING / READY / ENDED وPlaybackException؟
+   - هل يتم تحرير اللاعب وإعادة تهيئته بطريقة تمنع توقفه؟
+9. افحص SourceHealthChecker: لا تجعل فحص HEAD وحده يقرر أن رابط HLS غير صالح إذا كان المصدر لا يدعم HEAD. استخدم GET محدوداً أو فحصاً مناسباً، ولا تحمّل ملف الفيديو كاملاً.
+10. افحص ترتيب المصادر وfallback بين AnimeDoc وAnivexa. يجب ألا يمنع فشل AnimeDoc تشغيل Anivexa.
+
+المرحلة 2 — إصلاح parsing للروابط
+---------------------------------
+نفّذ parser مرناً لكن مضبوطاً:
+- يدعم الحقول الموثقة/الموجودة فعلياً في الاستجابة مثل url, streamUrl, downloadUrl, file, src.
+- يدعم القوائم المعروفة، وأي قائمة إضافية فقط إذا ظهرت فعلياً في response fixture أو توثيق API.
+- يدعم البيانات المتداخلة data/result/payload فقط بعمق محدود وواضح، ويمنع recursion غير المحدود.
+- يقرأ format/ext/container/mimeType/contentType/resolution/quality/headers/referer/userAgent/expiry إن وجدت.
+- يميز الأنواع:
+  * HLS: application/vnd.apple.mpegurl أو application/x-mpegURL أو m3u8.
+  * DASH: application/dash+xml أو mpd.
+  * MP4: video/mp4 أو امتداد mp4.
+  * Embed/HTML: صفحة HTML أو iframe أو صفحة وسيطة؛ لا ترسلها إلى ExoPlayer كأنها MP4.
+- إذا لم يظهر الامتداد في الرابط، اعتمد على MIME/format الموثوق من API، ولا تخمّن من شكل الدومين.
+- لا ترفض URL صالحاً لمجرد أن امتداده غير ظاهر إذا كانت API قد أعادت MIME موثوقاً.
+- لا تسمح بـ javascript:, file:, content:, data:, localhost أو عناوين خاصة/داخلية كمصادر بعيدة.
+- تحقق من HTTPS، واتبع redirect بأمان، ولا تسمح بالتحويل إلى HTTP أو IP داخلي.
+- لا تعتبر روابط stream-file أو proxy المدفوعة روابط مباشرة مجانية.
+- احتفظ بالـ headers الضرورية التي أعادها المصدر فقط، بعد allowlist وتصفية القيم. لا تنسخ Authorization أو Cookie عشوائياً ولا تسجلها.
+- إذا كان الرابط HTML/embed، سجله كـ EMBED_UNSUPPORTED_DIRECT مع سبب واضح، ولا تعرض خطأ ExoPlayer مضللاً.
+
+المرحلة 3 — إصلاح Media3 / ExoPlayer
+------------------------------------
+- راجع Gradle dependencies الحالية ولا تضف إصدارات عشوائية أو تكرر مكتبات Media3.
+- استخدم DefaultHttpDataSource.Factory أو HttpDataSource.Factory متوافقاً مع الإصدار الموجود.
+- مرر headers لكل طلب فيديو ولكل segment في HLS/DASH عبر DataSource.Factory، وليس فقط طلب manifest.
+- اضبط User-Agent عند الحاجة وبشكل آمن.
+- عيّن MimeTypes.APPLICATION_M3U8 لـ HLS وMimeTypes.APPLICATION_MPD لـ DASH وMimeTypes.VIDEO_MP4 لـ MP4 عندما يكون النوع معروفاً.
+- لا تفرض MIME خاطئاً على كل المصادر.
+- تأكد أن دعم HLS وDASH موجود في dependencies الحالية.
+- مرر subtitle tracks إلى MediaItem.SubtitleConfiguration إن كانت صالحة ومتوافقة.
+- عند فشل مصدر، التقط PlaybackException مع errorCodeName وcause مختصر، ثم جرّب المرشح التالي دون loop لا نهائي.
+- لا تكرر نفس URL أكثر من مرة في قائمة fallback.
+- اعرض زر إعادة المحاولة واختيار المصدر يدوياً.
+- لا تترك اللاعب في شاشة تحميل لا نهائية؛ أضف timeout منطقي للتهيئة مع إظهار السبب.
+
+المرحلة 4 — التشخيص في لوحة الإدارة
+------------------------------------
+أضف/أصلح تشخيصاً مفيداً في AnimeDoc Admin Card دون تغيير تصميمها العام:
+- Anime ID
+- AnimeDoc subjectId وdetailPath (يمكن إخفاء جزء من المسار إذا كان حساساً)
+- season / episode
+- API status
+- parse status
+- عدد candidates المستخرجة
+- عدد الروابط المباشرة المرشحة
+- عدد الروابط المستبعدة مع أسباب الاستبعاد:
+  VIP_LOCKED / EMPTY_URL / INVALID_SCHEME / EXPIRED / EMBED_HTML / PAID_PROXY_REQUIRED / UNKNOWN_FORMAT
+- نوع كل مرشح (HLS/DASH/MP4/EMBED/UNKNOWN)
+- HTTP reachability status مع توضيح أن HEAD قد لا يكون مدعوماً
+- Player state
+- ExoPlayer error code + رسالة آمنة
+- المصدر الذي بدأ التشغيل فعلياً
+- وقت بدء buffering ووقت STATE_READY
+- لا تعرض أي مفاتيح أو cookies أو authorization أو tokens.
+- يجب أن يكون هناك زر "نسخ تقرير التشخيص" ينسخ تقريراً منقحاً لا يحتوي أسراراً.
+
+المرحلة 5 — fallback وإدارة المصادر
+-----------------------------------
+- إذا AnimeDoc لا يعيد رابطاً مباشراً صالحاً أو فشل التشغيل، انتقل إلى Anivexa حسب ترتيب المصادر الحالي.
+- لا تعتبر وجود AnimeDoc candidates سبباً لإيقاف fallback قبل تجربة التشغيل الفعلية.
+- يجب أن يكون fallback مبنياً على فشل التشغيل، وليس فقط على فشل API.
+- امنع تكرار نفس المصدر أو URL بين AnimeDoc وAnivexa.
+- إذا فشل كل شيء، أعرض رسالة واضحة: "لم يتم العثور على رابط تشغيل مباشر صالح لهذه الحلقة حالياً" مع زر إعادة المحاولة.
+
+المرحلة 6 — اختبارات إلزامية
+----------------------------
+اكتب أو حدّث Unit Tests وIntegration Tests باستخدام fixtures من استجابات حقيقية منقحة، لا تستخدم روابط بث مقرصنة أو روابط افتراضية على أنها تعمل:
+1. AnimeDoc search response -> mapping صحيح.
+2. detailPath/subjectId mapping -> media-sources request صحيح.
+3. JSON response يحتوي قائمة sources.
+4. JSON response يحتوي streams أو downloads.
+5. JSON response متداخل ضمن data.
+6. رابط HLS مع query string وبدون امتداد واضح لكن MIME موثوق.
+7. رابط MP4.
+8. رابط HTML/embed يجب ألا يرسل إلى ExoPlayer.
+9. رابط VIP يجب أن يستبعد مع السبب.
+10. رابط expired يجب أن يستبعد.
+11. رابط يتطلب paid stream proxy يجب أن يستبعد بالخطة المجانية.
+12. headers تصل إلى ExoPlayer DataSource.
+13. فشل أول candidate ينتقل للثاني.
+14. فشل AnimeDoc يؤدي إلى Anivexa fallback.
+15. HTTP 200 دون playable URL لا يعرض "نجح التشغيل".
+16. STATE_READY/تقدم playback فقط هو دليل التشغيل الفعلي.
+
+اختبارات الجهاز:
+- اختبر على Android حقيقي.
+- جرّب حلقة واحدة فقط لتقليل استهلاك الحصة اليومية.
+- سجل النتيجة لكل مرحلة.
+- لا تدّع نجاح تشغيل إذا لم يتم تشغيل فيديو فعلياً على الجهاز.
+
+المخرجات المطلوبة منك:
+----------------------
+1. اذكر أولاً السبب الجذري الذي أثبته الكود، مع اسم الملف والدالة والأسطر ذات الصلة.
+2. قدم قائمة الملفات التي ستعدلها ولماذا.
+3. نفذ الإصلاح في المشروع الحالي، ولا تنشئ مشروعاً جديداً.
+4. حافظ على كل ميزات ANIMORA الحالية والتصميم الحالي.
+5. شغّل Gradle build والاختبارات المتاحة، وأصلح compile errors الناتجة عن تغييراتك.
+6. أعطني تقريراً واضحاً:
+   - ما الذي أصلحته؟
+   - ما الذي اختبرته فعلياً؟
+   - هل نجح build؟
+   - هل نجح unit tests؟
+   - هل جربت تشغيل فيديو على جهاز فعلي؟ إذا لا، قل ذلك بوضوح.
+7. لا تكتب أن المشكلة حُلّت إذا كان ما حدث فقط HTTP 200 أو العثور على URL.
+8. لا تعدّل Supabase Edge Function إلا إذا أثبتت من الكود أن هناك خللاً فيها. الاتصال والبحث أصبحا ناجحين في اختبار لوحة الإدارة، لذا ركز الآن على استخراج الرابط الصالح وتسليمه للمشغل.
+
+ابدأ الآن بتحليل الكود الحالي من نقطة اختيار الحلقة حتى ExoPlayer، ثم نفّذ الإصلاحات المطلوبة بأقل تغييرات ممكنة.

@@ -1,6 +1,10 @@
 package com.example.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -38,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +51,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,13 +69,19 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.AppContainer
+import com.example.core.i18n.AnimoraLocaleManager
 import com.example.core.i18n.LocalAnimoraStrings
+import com.example.core.i18n.LocalAppLanguage
+import com.example.core.i18n.rememberLocalizedConfiguration
 import com.example.core.i18n.stringsForLanguage
 import com.example.data.local.UserRole
 import com.example.ui.components.AnimoraSideDrawer
+import com.example.ui.components.AnimoraSplashOverlay
 import com.example.ui.components.DrawerAction
+import com.example.ui.components.QuickSupportAdBreakSheet
 import com.example.ui.screens.account.AccountViewModel
 import com.example.ui.screens.account.AuthScreen
+import com.example.ui.screens.account.DownloadsScreen
 import com.example.ui.screens.account.LibraryScreen
 import com.example.ui.screens.account.NotificationsScreen
 import com.example.ui.screens.account.ProfileScreen
@@ -86,13 +100,6 @@ import com.example.ui.screens.player.PlayerScreen
 import com.example.ui.screens.player.PlayerViewModel
 import com.example.ui.screens.search.SearchScreen
 import com.example.ui.screens.search.SearchViewModel
-import com.example.ui.theme.AnimoraBrandViolet
-import com.example.ui.theme.DeepMidnight
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 object AnimoraRoutes {
   const val HOME = "home"
@@ -106,9 +113,10 @@ object AnimoraRoutes {
   const val SETTINGS = "settings"
   const val NOTIFICATIONS = "notifications"
   const val SCHEDULE = "schedule"
+  const val DOWNLOADS = "downloads"
   const val ADMIN = "admin"
   const val DETAIL = "detail/{animeId}"
-  const val PLAYER = "player/{animeId}/{season}/{episode}"
+  const val PLAYER = "player/{animeId}/{season}/{episode}?provider={provider}&track={track}&epId={epId}"
   const val PUBLIC_PROFILE = "public_profile/{userId}"
 
   fun search(preset: String = "", genre: String = ""): String =
@@ -116,7 +124,19 @@ object AnimoraRoutes {
 
   fun library(tab: Int = 0): String = "library?tab=$tab"
   fun detail(animeId: Long) = "detail/$animeId"
-  fun player(animeId: Long, season: Int, episode: Int) = "player/$animeId/$season/$episode"
+  fun player(
+    animeId: Long,
+    season: Int,
+    episode: Int,
+    providerKey: String? = null,
+    track: String? = null,
+    providerEpisodeId: String? = null,
+  ): String {
+    val p = android.net.Uri.encode(providerKey.orEmpty())
+    val t = android.net.Uri.encode(track.orEmpty())
+    val e = android.net.Uri.encode(providerEpisodeId.orEmpty())
+    return "player/$animeId/$season/$episode?provider=$p&track=$t&epId=$e"
+  }
   fun publicProfile(userId: String) = "public_profile/$userId"
 }
 
@@ -134,29 +154,46 @@ fun AnimoraApp(container: AppContainer) {
               googleSignInHelper = container.googleSignInHelper,
               catalogRepository = container.catalogRepository,
               connectivityObserver = container.connectivityObserver,
+              downloadManager = container.downloadManager,
+              adMonetizationManager = container.adMonetizationManager,
             )
           }
         }
     )
 
+  val context = LocalContext.current
   LaunchedEffect(container) {
     accountViewModel.observeOAuthCallbacks(
       payloadFlow = container.oauthCallbackPayload,
       onConsumed = container::consumeOAuthCallback,
     )
+    accountViewModel.attemptFirebaseAutoSignIn(context)
   }
 
   val appLanguage by accountViewModel.appLanguage.collectAsStateWithLifecycle()
   val currentProfile by accountViewModel.currentProfile.collectAsStateWithLifecycle()
   val unreadNotifications by accountViewModel.unreadNotificationsCount.collectAsStateWithLifecycle()
-  val strings = stringsForLanguage(appLanguage)
-  val layoutDirection = if (appLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+  val isInPictureInPictureMode by container.isInPictureInPictureMode.collectAsStateWithLifecycle()
+  val strings = remember(appLanguage) { stringsForLanguage(appLanguage) }
+  val layoutDirection = remember(appLanguage) { AnimoraLocaleManager.layoutDirectionFor(appLanguage) }
+  val localizedConfiguration = rememberLocalizedConfiguration(appLanguage)
   val currentUserId = currentProfile?.id
   val isAdmin = currentProfile?.role == UserRole.ADMIN.name
+
+  LaunchedEffect(appLanguage) {
+    AnimoraLocaleManager.syncPlatformLocale(context, appLanguage)
+  }
+
+  val adsEnabled by accountViewModel.adsEnabled.collectAsStateWithLifecycle()
+  val quickSupportNextAllowedAtMs by
+    accountViewModel.quickSupportNextAllowedAtMs.collectAsStateWithLifecycle()
 
   var isDrawerOpen by remember { mutableStateOf(false) }
   var showAboutDialog by remember { mutableStateOf(false) }
   var isBottomNavVisible by remember { mutableStateOf(true) }
+  var showSplash by rememberSaveable { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+  var showQuickSupportSheet by remember { mutableStateOf(false) }
+  var autoQuickSupportOfferedThisSession by rememberSaveable { mutableStateOf(false) }
 
   val smartScrollConnection = remember {
     object : NestedScrollConnection {
@@ -178,8 +215,10 @@ fun AnimoraApp(container: AppContainer) {
   }
 
   CompositionLocalProvider(
+    LocalAppLanguage provides appLanguage,
     LocalAnimoraStrings provides strings,
     LocalLayoutDirection provides layoutDirection,
+    LocalConfiguration provides localizedConfiguration,
   ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -189,24 +228,49 @@ fun AnimoraApp(container: AppContainer) {
       isBottomNavVisible = true
     }
 
+    val animatorsEnabledGlobal = remember { ValueAnimator.areAnimatorsEnabled() }
+    LaunchedEffect(showSplash, currentRoute, adsEnabled, quickSupportNextAllowedAtMs) {
+      if (
+        !showSplash &&
+          animatorsEnabledGlobal &&
+          adsEnabled &&
+          !autoQuickSupportOfferedThisSession &&
+          currentRoute == AnimoraRoutes.HOME &&
+          System.currentTimeMillis() >= quickSupportNextAllowedAtMs
+      ) {
+        kotlinx.coroutines.delay(2200L)
+        if (
+          !autoQuickSupportOfferedThisSession &&
+            System.currentTimeMillis() >= quickSupportNextAllowedAtMs
+        ) {
+          autoQuickSupportOfferedThisSession = true
+          showQuickSupportSheet = true
+        }
+      }
+    }
+
     val topLevelRoutes =
-      setOf(
-        AnimoraRoutes.HOME,
-        AnimoraRoutes.SEARCH,
-        AnimoraRoutes.LIBRARY,
-        AnimoraRoutes.COMMUNITY,
-        AnimoraRoutes.PROFILE,
-      )
+      remember {
+        setOf(
+          AnimoraRoutes.HOME,
+          AnimoraRoutes.SEARCH,
+          AnimoraRoutes.LIBRARY,
+          AnimoraRoutes.COMMUNITY,
+          AnimoraRoutes.PROFILE,
+        )
+      }
     val showNavBar = currentRoute in topLevelRoutes
 
     val navItems =
-      listOf(
-        Triple(AnimoraRoutes.HOME, strings.navHome, Icons.Rounded.Home),
-        Triple(AnimoraRoutes.SEARCH, strings.navDiscover, Icons.Rounded.Explore),
-        Triple(AnimoraRoutes.LIBRARY, strings.navLibrary, Icons.Rounded.Bookmarks),
-        Triple(AnimoraRoutes.COMMUNITY, strings.navCommunity, Icons.Rounded.Forum),
-        Triple(AnimoraRoutes.PROFILE, strings.navAccount, Icons.Rounded.Person),
-      )
+      remember(strings) {
+        listOf(
+          Triple(AnimoraRoutes.HOME, strings.navHome, Icons.Rounded.Home),
+          Triple(AnimoraRoutes.SEARCH, strings.navDiscover, Icons.Rounded.Explore),
+          Triple(AnimoraRoutes.LIBRARY, strings.navLibrary, Icons.Rounded.Bookmarks),
+          Triple(AnimoraRoutes.COMMUNITY, strings.navCommunity, Icons.Rounded.Forum),
+          Triple(AnimoraRoutes.PROFILE, strings.navAccount, Icons.Rounded.Person),
+        )
+      }
 
     fun navigateTopTab(routePattern: String) {
       val destination =
@@ -228,7 +292,7 @@ fun AnimoraApp(container: AppContainer) {
       Box(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
           if (showNavBar && useNavRail) {
-            NavigationRail(containerColor = DeepMidnight) {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
               navItems.forEach { (route, label, icon) ->
                 NavigationRailItem(
                   selected = currentRoute == route,
@@ -241,7 +305,7 @@ fun AnimoraApp(container: AppContainer) {
           }
 
           Scaffold(
-            containerColor = ObsidianBlack,
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
           ) { innerPadding ->
             Box(
@@ -250,9 +314,22 @@ fun AnimoraApp(container: AppContainer) {
                   .padding(innerPadding)
                   .nestedScroll(smartScrollConnection)
             ) {
+              val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
               NavHost(
                 navController = navController,
                 startDestination = AnimoraRoutes.HOME,
+                enterTransition = {
+                  if (animatorsEnabled) fadeIn(animationSpec = tween(160)) else EnterTransition.None
+                },
+                exitTransition = {
+                  if (animatorsEnabled) fadeOut(animationSpec = tween(120)) else ExitTransition.None
+                },
+                popEnterTransition = {
+                  if (animatorsEnabled) fadeIn(animationSpec = tween(160)) else EnterTransition.None
+                },
+                popExitTransition = {
+                  if (animatorsEnabled) fadeOut(animationSpec = tween(120)) else ExitTransition.None
+                },
                 modifier = Modifier.fillMaxSize(),
               ) {
                 composable(AnimoraRoutes.HOME) {
@@ -266,6 +343,7 @@ fun AnimoraApp(container: AppContainer) {
                               userRepository = container.userRepository,
                               recommendationProvider = container.recommendationProvider,
                               connectivityObserver = container.connectivityObserver,
+                              sessionPreferences = container.sessionPreferences,
                             )
                           }
                         }
@@ -273,10 +351,12 @@ fun AnimoraApp(container: AppContainer) {
                   HomeScreen(
                     viewModel = homeViewModel,
                     currentUserId = currentUserId,
+                    currentUserAvatarUrl = currentProfile?.avatarUrl,
                     unreadNotificationsCount = unreadNotifications,
                     onOpenDrawer = { isDrawerOpen = true },
                     onOpenNotifications = { navController.navigate(AnimoraRoutes.NOTIFICATIONS) },
                     onOpenSearch = { navigateTopTab(AnimoraRoutes.SEARCH) },
+                    onOpenProfile = { navigateTopTab(AnimoraRoutes.PROFILE) },
                     onOpenAnimeDetail = { animeId ->
                       navController.navigate(AnimoraRoutes.detail(animeId))
                     },
@@ -340,6 +420,7 @@ fun AnimoraApp(container: AppContainer) {
                     onWatchEpisode = { animeId, season, ep ->
                       navController.navigate(AnimoraRoutes.player(animeId, season, ep))
                     },
+                    onOpenDownloads = { navController.navigate(AnimoraRoutes.DOWNLOADS) },
                     onRequireAuth = { navController.navigate(AnimoraRoutes.AUTH) },
                   )
                 }
@@ -379,6 +460,7 @@ fun AnimoraApp(container: AppContainer) {
                     onOpenLibraryTab = { tab ->
                       navController.navigate(AnimoraRoutes.library(tab))
                     },
+                    onOpenDownloads = { navController.navigate(AnimoraRoutes.DOWNLOADS) },
                     onOpenAdmin = { navController.navigate(AnimoraRoutes.ADMIN) },
                   )
                 }
@@ -396,6 +478,7 @@ fun AnimoraApp(container: AppContainer) {
                     viewModel = accountViewModel,
                     onBack = { navController.popBackStack() },
                     onOpenAuth = { navController.navigate(AnimoraRoutes.AUTH) },
+                    onOpenQuickSupportBreak = { showQuickSupportSheet = true },
                   )
                 }
 
@@ -419,6 +502,19 @@ fun AnimoraApp(container: AppContainer) {
                   )
                 }
 
+                composable(AnimoraRoutes.DOWNLOADS) {
+                  DownloadsScreen(
+                    viewModel = accountViewModel,
+                    onBack = { navController.popBackStack() },
+                    onPlayDownloadedEpisode = { animeId, season, ep ->
+                      navController.navigate(AnimoraRoutes.player(animeId, season, ep))
+                    },
+                    onOpenAnimeDetail = { animeId ->
+                      navController.navigate(AnimoraRoutes.detail(animeId))
+                    },
+                  )
+                }
+
                 composable(AnimoraRoutes.ADMIN) {
                   val adminViewModel: AdminViewModel =
                     viewModel(
@@ -429,6 +525,12 @@ fun AnimoraApp(container: AppContainer) {
                               adminRepository = container.adminRepository,
                               streamingSourceRepository = container.streamingSourceRepository,
                               catalogRepository = container.catalogRepository,
+                              sylnVideoProvider = container.sylnVideoProvider,
+                              sourceHealthRepository = container.sourceHealthRepository,
+                              anivexaVideoProvider = container.anivexaVideoProvider,
+                              animeDocVideoProvider = container.animeDocVideoProvider,
+                              managedAddonVideoProvider = container.managedAddonVideoProvider,
+                              adMonetizationManager = container.adMonetizationManager,
                             )
                           }
                         }
@@ -457,6 +559,11 @@ fun AnimoraApp(container: AppContainer) {
                               streamingSourceRepository = container.streamingSourceRepository,
                               userRepository = container.userRepository,
                               communityRepository = container.communityRepository,
+                              downloadManager = container.downloadManager,
+                              sourceHealthRepository = container.sourceHealthRepository,
+                              anivexaVideoProvider = container.anivexaVideoProvider,
+                              animeDocVideoProvider = container.animeDocVideoProvider,
+                              sessionPreferences = container.sessionPreferences,
                             )
                           }
                         },
@@ -468,6 +575,18 @@ fun AnimoraApp(container: AppContainer) {
                     onBack = { navController.popBackStack() },
                     onWatchEpisode = { id, season, ep ->
                       navController.navigate(AnimoraRoutes.player(id, season, ep))
+                    },
+                    onWatchEpisodeWithProvider = { id, season, ep, providerKey, track, epId ->
+                      navController.navigate(
+                        AnimoraRoutes.player(
+                          animeId = id,
+                          season = season,
+                          episode = ep,
+                          providerKey = providerKey,
+                          track = track,
+                          providerEpisodeId = epId,
+                        )
+                      )
                     },
                     onOpenRelatedAnime = { relId ->
                       navController.navigate(AnimoraRoutes.detail(relId))
@@ -486,14 +605,32 @@ fun AnimoraApp(container: AppContainer) {
                       navArgument("animeId") { type = NavType.LongType },
                       navArgument("season") { type = NavType.IntType },
                       navArgument("episode") { type = NavType.IntType },
+                      navArgument("provider") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                      },
+                      navArgument("track") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                      },
+                      navArgument("epId") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                      },
                     ),
                 ) { entry ->
                   val animeId = entry.arguments?.getLong("animeId") ?: 1L
                   val season = entry.arguments?.getInt("season") ?: 1
                   val episode = entry.arguments?.getInt("episode") ?: 1
+                  val preferredProvider =
+                    entry.arguments?.getString("provider")?.takeIf { it.isNotBlank() }
+                  val preferredTrack =
+                    entry.arguments?.getString("track")?.takeIf { it.isNotBlank() }
+                  val preferredEpId =
+                    entry.arguments?.getString("epId")?.takeIf { it.isNotBlank() }
                   val playerViewModel: PlayerViewModel =
                     viewModel(
-                      key = "player_${animeId}_${season}_$episode",
+                      key = "player_${animeId}_${season}_${episode}_${preferredProvider.orEmpty()}",
                       factory =
                         viewModelFactory {
                           initializer {
@@ -505,6 +642,15 @@ fun AnimoraApp(container: AppContainer) {
                               streamingSourceRepository = container.streamingSourceRepository,
                               userRepository = container.userRepository,
                               sessionPreferences = container.sessionPreferences,
+                              videoProviderRegistry = container.videoProviderRegistry,
+                              connectivityObserver = container.connectivityObserver,
+                              sourceHealthRepository = container.sourceHealthRepository,
+                              anivexaVideoProvider = container.anivexaVideoProvider,
+                              animeDocVideoProvider = container.animeDocVideoProvider,
+                              initialPreferredProvider = preferredProvider,
+                              initialPreferredTrack = preferredTrack,
+                              initialPreferredProviderEpisodeId = preferredEpId,
+                              adMonetizationManager = container.adMonetizationManager,
                             )
                           }
                         },
@@ -513,6 +659,7 @@ fun AnimoraApp(container: AppContainer) {
                     viewModel = playerViewModel,
                     currentUserId = currentUserId,
                     isAdmin = isAdmin,
+                    isInPictureInPictureMode = isInPictureInPictureMode,
                     onBack = { navController.popBackStack() },
                     onOpenAdminSources = { navController.navigate(AnimoraRoutes.ADMIN) },
                   )
@@ -544,12 +691,12 @@ fun AnimoraApp(container: AppContainer) {
                       .padding(horizontal = 12.dp, vertical = 10.dp)
                       .navigationBarsPadding(),
                   shape = RoundedCornerShape(24.dp),
-                  color = DeepMidnight.copy(alpha = 0.96f),
-                  border = BorderStroke(1.dp, SurfaceBorder),
+                  color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                   tonalElevation = 8.dp,
                 ) {
                   NavigationBar(
-                    containerColor = DeepMidnight.copy(alpha = 0.0f),
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.0f),
                     windowInsets = WindowInsets(0, 0, 0, 0),
                   ) {
                     navItems.forEach { (route, label, icon) ->
@@ -566,11 +713,11 @@ fun AnimoraApp(container: AppContainer) {
                         },
                         colors =
                           NavigationBarItemDefaults.colors(
-                            selectedIconColor = ElectricBlue,
-                            selectedTextColor = ElectricBlue,
-                            indicatorColor = AnimoraBrandViolet.copy(alpha = 0.28f),
-                            unselectedIconColor = TextSecondary,
-                            unselectedTextColor = TextSecondary,
+                            selectedIconColor = MaterialTheme.colorScheme.secondary,
+                            selectedTextColor = MaterialTheme.colorScheme.secondary,
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                           ),
                         modifier = Modifier.testTag("nav_$route"),
                       )
@@ -588,6 +735,8 @@ fun AnimoraApp(container: AppContainer) {
           profile = currentProfile,
           unreadNotificationsCount = unreadNotifications,
           contentLayoutDirection = layoutDirection,
+          currentLanguage = appLanguage,
+          onSelectLanguage = accountViewModel::setLanguage,
           onDismiss = { isDrawerOpen = false },
           onAction = { action ->
             when (action) {
@@ -620,6 +769,7 @@ fun AnimoraApp(container: AppContainer) {
               DrawerAction.Favorites -> navController.navigate(AnimoraRoutes.library(0))
               DrawerAction.WatchHistory -> navController.navigate(AnimoraRoutes.library(4))
               DrawerAction.MyList -> navController.navigate(AnimoraRoutes.library(2))
+              DrawerAction.Downloads -> navController.navigate(AnimoraRoutes.DOWNLOADS)
               DrawerAction.Settings -> navController.navigate(AnimoraRoutes.SETTINGS)
               DrawerAction.About -> showAboutDialog = true
               DrawerAction.AccountOrSignIn -> {
@@ -629,18 +779,35 @@ fun AnimoraApp(container: AppContainer) {
             }
           },
         )
-      }
-    }
 
-    if (showAboutDialog) {
-      AlertDialog(
-        onDismissRequest = { showAboutDialog = false },
-        title = { Text(strings.aboutAnimora) },
-        text = { Text(strings.aboutAnimoraBody, color = TextSecondary) },
-        confirmButton = {
-          TextButton(onClick = { showAboutDialog = false }) { Text("OK", color = TextPrimary) }
-        },
-      )
+        if (showAboutDialog) {
+          AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = { Text(strings.aboutAnimora) },
+            text = { Text(strings.aboutAnimoraBody, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            confirmButton = {
+              TextButton(onClick = { showAboutDialog = false }) {
+                Text(strings.okButton, color = MaterialTheme.colorScheme.onSurface)
+              }
+            },
+          )
+        }
+
+        if (showQuickSupportSheet) {
+          QuickSupportAdBreakSheet(
+            onTryShowAdMob = accountViewModel::tryShowAdMobInterstitial,
+            onPreloadAd = accountViewModel::preloadInterstitialAd,
+            onWatchedCompleted = { accountViewModel.recordQuickSupportWatched() },
+            onSnooze = { accountViewModel.snoozeQuickSupportBreak() },
+            onDismiss = { showQuickSupportSheet = false },
+          )
+        }
+
+        AnimoraSplashOverlay(
+          visible = showSplash,
+          onFinished = { showSplash = false },
+        )
+      }
     }
   }
 }

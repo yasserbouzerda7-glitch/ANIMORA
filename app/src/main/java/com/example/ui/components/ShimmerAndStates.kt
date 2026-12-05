@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,39 +38,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.core.i18n.LocalAnimoraStrings
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CrimsonError
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ElevatedNight
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.SurfaceGlass
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier) {
   val transition = rememberInfiniteTransition(label = "shimmer")
-  val shift by
+  val alpha by
     transition.animateFloat(
-      initialValue = 0f,
-      targetValue = 900f,
+      initialValue = 0.45f,
+      targetValue = 0.9f,
       animationSpec =
         infiniteRepeatable(
-          animation = tween(durationMillis = 1200, easing = LinearEasing),
-          repeatMode = RepeatMode.Restart,
+          animation = tween(durationMillis = 850, easing = LinearEasing),
+          repeatMode = RepeatMode.Reverse,
         ),
-      label = "shimmerShift",
+      label = "shimmerAlpha",
     )
-  val brush =
-    Brush.linearGradient(
-      colors = listOf(ElevatedNight, SurfaceGlass, ElevatedNight),
-      start = Offset(shift - 300f, 0f),
-      end = Offset(shift, 300f),
-    )
-  Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(brush))
+  val baseColor = MaterialTheme.colorScheme.surfaceVariant
+  Box(
+    modifier =
+      modifier
+        .clip(RoundedCornerShape(12.dp))
+        .background(baseColor.copy(alpha = alpha))
+  )
 }
 
 @Composable
@@ -162,27 +155,25 @@ fun OfflineScreen(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Icon(
       imageVector = Icons.Rounded.CloudOff,
       contentDescription = strings.offlineTitle,
-      tint = ElectricBlue,
+      tint = MaterialTheme.colorScheme.primary,
       modifier = Modifier.size(64.dp),
     )
     Spacer(modifier = Modifier.height(16.dp))
     Text(
       text = strings.offlineTitle,
       style = MaterialTheme.typography.headlineMedium,
+      color = MaterialTheme.colorScheme.onBackground,
       textAlign = TextAlign.Center,
     )
     Spacer(modifier = Modifier.height(8.dp))
     Text(
       text = strings.offlineSubtitle,
       style = MaterialTheme.typography.bodyLarge,
-      color = TextSecondary,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
     )
     Spacer(modifier = Modifier.height(24.dp))
-    Button(
-      onClick = onRetry,
-      colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue),
-    ) {
+    Button(onClick = onRetry) {
       Icon(Icons.Rounded.Refresh, contentDescription = null)
       Spacer(modifier = Modifier.width(8.dp))
       Text(strings.retryButton)
@@ -213,6 +204,7 @@ fun ErrorRetryCard(message: String, onRetry: () -> Unit, modifier: Modifier = Mo
       Text(
         text = message.ifBlank { strings.errorGeneric },
         style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
       )
       Button(onClick = onRetry) {
@@ -232,8 +224,8 @@ fun EmptyStateCard(
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp),
-    color = ElevatedNight,
-    border = androidx.compose.foundation.BorderStroke(1.dp, SurfaceBorder),
+    color = MaterialTheme.colorScheme.surfaceVariant,
+    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
   ) {
     Column(
       modifier = Modifier.padding(28.dp),
@@ -243,13 +235,13 @@ fun EmptyStateCard(
       Icon(
         imageVector = Icons.Rounded.MovieFilter,
         contentDescription = null,
-        tint = Color(0xFF64748B),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(36.dp),
       )
       Text(
         text = message,
         style = MaterialTheme.typography.bodyLarge,
-        color = TextSecondary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
     }

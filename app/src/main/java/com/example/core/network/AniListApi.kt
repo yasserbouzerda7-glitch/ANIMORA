@@ -88,6 +88,7 @@ object AniListQueries {
         averageScore
         popularity
         studios(isMain: true) { nodes { name } }
+        trailer { id site thumbnail }
         characters(sort: [ROLE, RELEVANCE], page: 1, perPage: 12) {
           edges {
             role

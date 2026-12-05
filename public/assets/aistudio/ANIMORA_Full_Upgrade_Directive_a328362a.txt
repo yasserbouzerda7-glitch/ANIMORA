@@ -1,0 +1,1687 @@
+ANIMORA — FULL PRODUCT UPGRADE & ENGINEERING DIRECTIVE
+
+PROJECT CONTEXT
+
+You are working on the EXISTING ANIMORA Android application.
+
+This is an existing project that already contains Kotlin, Jetpack Compose, Room, Supabase-related infrastructure, anime metadata integrations, a video player, screens, repositories, and multiple features.
+
+Your task is to thoroughly inspect, improve, complete, repair, and modernize the EXISTING application.
+
+DO NOT create a new unrelated project.
+DO NOT discard existing working features.
+DO NOT replace the existing architecture unnecessarily.
+DO NOT redesign the application randomly.
+DO NOT pretend that a feature is implemented merely because you created a screen for it.
+
+The goal is to transform ANIMORA into a sophisticated, stable, modern, anime-focused Android application with an excellent user experience, automatic anime metadata synchronization, a powerful video playback system, a robust content-provider architecture, an advanced library, notifications, downloads, community features, and professional administration.
+
+The existing project should be preserved wherever possible.
+
+---
+
+1. FIRST: COMPLETE PROJECT AUDIT
+
+Before making any modifications, thoroughly inspect the entire existing project.
+
+Inspect:
+- All Kotlin files.
+- All Jetpack Compose screens.
+- Navigation architecture.
+- ViewModels.
+- Repositories.
+- Room database.
+- DAO interfaces.
+- Entity models.
+- Supabase configuration and integrations.
+- Authentication implementation.
+- Google authentication implementation.
+- Video player implementation.
+- Media3 dependencies.
+- Download-related code.
+- Anime metadata API integrations.
+- AniList integration.
+- Jikan integration.
+- Streaming source repository.
+- Video source models.
+- Administration screen.
+- Settings.
+- Notifications.
+- Community.
+- Watch history.
+- Watch progress.
+- Favorites.
+- Anime seasons.
+- Anime episodes.
+- Existing app permissions.
+- Gradle dependencies.
+- Android manifest.
+- Build configuration.
+- Existing security practices.
+
+Identify:
+1. Fully implemented features.
+2. Partially implemented features.
+3. Broken features.
+4. Placeholder features.
+5. Duplicate implementations.
+6. Database inconsistencies.
+7. Missing functionality.
+8. Potential crashes.
+9. Performance bottlenecks.
+10. Security weaknesses.
+11. Incorrect dependency usage.
+12. API failures and improper error handling.
+
+Create an internal implementation plan based on the actual project.
+
+Do not remove existing functionality simply because a cleaner implementation is possible.
+
+Preserve the existing app architecture unless a genuine technical issue requires a change.
+
+---
+
+2. ANIMORA PRODUCT IDENTITY
+
+ANIMORA must feel like a premium anime streaming and discovery application.
+
+The application must be:
+- Modern.
+- Dark-first.
+- Smooth.
+- Visually sophisticated.
+- Responsive.
+- Fast.
+- Accessible.
+- Easy to navigate.
+- Optimized for Android phones.
+- Compatible with different screen sizes.
+- Adaptable to weak and strong devices.
+
+Use a consistent visual identity.
+
+Visual system
+
+Create a coherent design system containing:
+- Primary color palette.
+- Secondary color palette.
+- Accent color.
+- Surface colors.
+- Background colors.
+- Typography.
+- Spacing system.
+- Corner radii.
+- Card styles.
+- Buttons.
+- Navigation styles.
+- Loading states.
+- Error states.
+- Empty states.
+- Animations.
+- Icons.
+- Dialogs.
+- Bottom sheets.
+
+Use a sophisticated dark background with restrained purple or indigo accents.
+
+Avoid excessive gradients.
+Avoid unnecessary glow effects.
+Avoid overusing animations.
+Avoid generic AI-generated UI aesthetics.
+
+The design must feel like a professionally designed Android anime application.
+
+Support:
+- Dark mode.
+- Light mode.
+- System theme.
+- Dynamic content.
+- Arabic.
+- English.
+- RTL layouts.
+- LTR layouts.
+
+Ensure Arabic layouts are correctly mirrored where appropriate.
+
+---
+
+3. AUTHENTICATION SYSTEM — GOOGLE FIRST, EMAIL FALLBACK
+
+Implement a complete and reliable authentication system.
+
+The authentication screen must be modern, minimal, polished, and easy to use.
+
+Primary authentication method
+
+The first and most prominent authentication option must be:
+
+CONTINUE WITH GOOGLE
+
+Use the official Android Google Credential Manager integration with the appropriate supported Google authentication flow.
+
+The implementation must:
+- Display the available Google accounts when supported.
+- Allow the user to select an account.
+- Handle account selection correctly.
+- Handle cancellation.
+- Handle network errors.
+- Handle missing Google services.
+- Handle unavailable Google credentials.
+- Handle incorrect OAuth configuration.
+- Handle invalid tokens.
+- Handle backend verification failures.
+- Handle application configuration problems.
+- Handle successful authentication.
+- Persist the authenticated session securely.
+- Prevent duplicate authentication requests.
+- Provide clear error messages.
+- Never expose secret keys.
+- Never silently create duplicate user accounts.
+
+Google authentication should be the default and primary option.
+
+Email fallback
+
+If Google authentication is unavailable, fails, is cancelled in a way that prevents successful authentication, or the user simply prefers another method, provide an alternative email authentication section directly BELOW the Google authentication button.
+
+Do not hide email authentication in an inaccessible settings screen.
+
+The authentication screen should contain:
+1. Continue with Google.
+2. A separator displaying "OR".
+3. Create an account with email.
+4. Sign in with an existing account.
+
+Both email options must be clearly visible and accessible.
+
+Create account with email
+
+Implement:
+- Email field.
+- Password field.
+- Confirm password field.
+- Password visibility toggle.
+- Email validation.
+- Password validation.
+- Password confirmation validation.
+- Password strength feedback.
+- Clear error messages.
+- Loading states.
+- Registration success state.
+- Email verification when configured.
+- Resend verification email.
+- Duplicate account handling.
+
+Do not store passwords locally.
+Do not expose passwords in logs.
+Do not store raw authentication tokens insecurely.
+
+Sign in with existing account
+
+Implement:
+- Email field.
+- Password field.
+- Password visibility toggle.
+- Validation.
+- Loading states.
+- Error handling.
+- Invalid credentials handling.
+- Account verification handling.
+- Network failure handling.
+- Session persistence.
+
+Password recovery
+
+Implement a complete password recovery flow:
+- Forgot password button.
+- Email entry.
+- Password recovery request.
+- Recovery confirmation.
+- Secure password reset.
+- Reset success screen.
+- Invalid recovery link handling.
+- Expired recovery link handling.
+
+Authentication architecture
+
+Use Supabase Auth as the backend authentication service if the existing project already uses Supabase.
+
+Google OAuth must be configured using the correct Supabase and Google OAuth integration.
+
+Email authentication must use Supabase Auth.
+
+Never place service-role keys in the Android application.
+Never expose private credentials in source code.
+Never bypass server-side authentication verification.
+
+User profile
+
+After successful authentication, create or update the user's profile.
+
+Profile fields should include:
+- User ID.
+- Username.
+- Email.
+- Avatar.
+- Bio.
+- Created date.
+- Updated date.
+- Role.
+- Account status.
+
+Use secure database policies.
+
+The default role must be USER.
+
+ADMIN must never be assigned merely because a client requests it.
+
+The role must be determined and validated by secure server-side logic.
+
+Do not allow users to change their role through client-side requests.
+
+---
+
+4. HOME SCREEN — COMPLETE MODERNIZATION
+
+The home screen must become a sophisticated anime discovery experience.
+
+Implement the following sections:
+
+Header
+- ANIMORA logo.
+- Search button.
+- Notification button.
+- Profile or account button.
+- Appropriate navigation.
+
+The header should be visually compact.
+
+Featured anime hero
+
+Create a premium featured anime section.
+
+Features:
+- Large anime artwork.
+- Title.
+- Description.
+- Genres.
+- Rating.
+- Status.
+- Play or view details button.
+- Subtle animation.
+- Responsive layout.
+- Automatic rotation when multiple featured anime are available.
+- Manual swipe.
+- Proper image loading.
+- Image fallback.
+
+Avoid excessive text.
+
+Continue Watching
+
+Display anime the user has previously watched.
+
+Each card should display:
+- Anime artwork.
+- Title.
+- Last watched episode.
+- Progress bar.
+- Resume button.
+- Remaining duration if available.
+- Recently watched indicator.
+
+The section must be based on actual watch progress.
+
+Do not display fake progress.
+
+Recently Released Episodes
+
+Create a dedicated section for newly released episodes.
+
+Display:
+- Anime poster.
+- Anime title.
+- Episode number.
+- Episode title if available.
+- Release date.
+- Availability status.
+- Watch button.
+
+Sort according to actual episode release metadata.
+
+Trending Anime
+
+Display trending anime from supported metadata sources.
+
+Popular Anime
+
+Display popular anime.
+
+Anime of the Season
+
+Display anime from the current season using actual metadata.
+
+Upcoming Anime
+
+Display upcoming anime with their release dates when available.
+
+Recommended Anime
+
+Provide recommendations using:
+- User favorites.
+- Watch history.
+- Genre preferences.
+- Ratings.
+- Popularity.
+- Anime metadata.
+
+If recommendation data is insufficient, display general recommendations rather than fabricated personalized data.
+
+Latest Movies
+
+Display anime movies.
+
+Genre collections
+
+Display collections such as:
+- Action.
+- Fantasy.
+- Adventure.
+- Drama.
+- Romance.
+- Mystery.
+- Thriller.
+- Horror.
+- Comedy.
+- Sci-Fi.
+
+Make all sections dynamic.
+
+Do not hardcode anime lists unnecessarily.
+
+---
+
+5. ANIME DATABASE AND AUTOMATIC METADATA SYNCHRONIZATION
+
+The application must have a robust anime catalog architecture.
+
+Existing integrations with AniList and Jikan should be preserved and improved where appropriate.
+
+Anime metadata
+
+Store and manage:
+- Internal anime ID.
+- AniList ID.
+- MyAnimeList ID.
+- Anime title.
+- English title.
+- Japanese title.
+- Alternative titles.
+- Description.
+- Cover image.
+- Banner image.
+- Genres.
+- Studios.
+- Season.
+- Year.
+- Episode count.
+- Status.
+- Rating.
+- Popularity.
+- Type.
+- Source metadata.
+- Last synchronized timestamp.
+
+Avoid duplicate anime entries.
+
+Use external identifiers for deduplication.
+
+Automatic synchronization
+
+Create a centralized synchronization service.
+
+The synchronization system must be capable of:
+- Discovering newly announced anime.
+- Updating existing anime metadata.
+- Detecting upcoming episodes.
+- Updating release schedules.
+- Detecting missing metadata.
+- Updating posters and banners.
+- Updating descriptions.
+- Updating genres.
+- Updating anime status.
+- Updating episode counts when appropriate.
+
+Use available API endpoints and documented integrations.
+
+Respect rate limits.
+Use caching.
+Use retries with exponential backoff.
+Avoid unnecessary requests.
+Avoid duplicate database records.
+
+Airing schedule
+
+Create a real weekly airing schedule.
+
+The schedule must display:
+- Day.
+- Anime title.
+- Episode number.
+- Expected release time.
+- Release status.
+- Anime artwork.
+- Watch availability when an authorized source exists.
+
+Handle timezone differences properly.
+
+Use the user's device timezone for presentation.
+
+Store timestamps consistently.
+
+Automatic episode metadata
+
+When new episodes are discovered:
+1. Identify the anime.
+2. Match the external identifier.
+3. Check whether the episode already exists.
+4. Verify the episode metadata.
+5. Insert or update the episode.
+6. Update the release schedule.
+7. Update the anime details.
+8. Refresh the home screen.
+9. Refresh the anime episode list.
+10. Notify subscribed users when appropriate.
+
+Make synchronization idempotent.
+
+Repeated synchronization must not create duplicate episodes.
+
+Backend synchronization
+
+Use a backend synchronization mechanism rather than requiring the application to remain open.
+
+Use Supabase Edge Functions, scheduled jobs, or an appropriate supported backend architecture.
+
+Implement:
+- Scheduling.
+- Logging.
+- Retry policies.
+- Rate limiting.
+- Monitoring.
+- Failure tracking.
+- Deduplication.
+- Secure API configuration.
+
+Never put privileged API keys in the Android application.
+
+---
+
+6. VIDEO PROVIDER ARCHITECTURE
+
+The application must separate anime metadata from video playback sources.
+
+Do not assume that an anime metadata API provides a playable video.
+
+Do not make the entire application depend on one provider.
+
+Create a modular video provider architecture.
+
+Provider interface
+
+Create a clean abstraction for authorized video providers.
+
+Each provider should support the appropriate capabilities:
+- Provider identification.
+- Provider configuration.
+- Supported media formats.
+- Episode mapping.
+- Source availability.
+- Playback source resolution.
+- Subtitle information.
+- Audio track information.
+- Playback metadata.
+- Error reporting.
+- Provider health status.
+
+The provider interface must be extensible.
+
+Authorized sources
+
+Support authorized sources such as:
+- Official streaming links.
+- Licensed streaming integrations.
+- User-owned video assets.
+- Authorized MP4 sources.
+- Authorized HLS sources.
+- Authorized DASH sources.
+- Official embeds where permitted.
+
+Do not implement unauthorized scraping.
+Do not bypass access controls.
+Do not reverse engineer private resolver systems to obtain protected video URLs.
+Do not use deceptive redirects.
+Do not expose private provider credentials.
+
+Video source model
+
+Each source should have:
+- Source ID.
+- Anime ID.
+- Episode ID.
+- Provider ID.
+- Source name.
+- Source type.
+- URL or provider reference.
+- Language.
+- Subtitle availability.
+- Audio availability.
+- Quality.
+- Priority.
+- Status.
+- Rights status.
+- Created date.
+- Updated date.
+- Last successful verification.
+- Last error.
+- Expiration date when applicable.
+
+Source management
+
+The admin panel must allow authorized administrators to:
+- Add authorized sources.
+- Edit sources.
+- Delete sources.
+- Disable sources.
+- Enable sources.
+- Set priorities.
+- Set the primary source.
+- Change language metadata.
+- Change quality metadata.
+- Inspect source health.
+- Review playback reports.
+
+Source availability
+
+Implement a source availability status system.
+
+Possible statuses:
+- AVAILABLE.
+- TEMPORARILY_UNAVAILABLE.
+- DISABLED.
+- EXPIRED.
+- REQUIRES_REVIEW.
+- UNKNOWN.
+
+Do not incorrectly classify a source as available simply because its URL exists.
+
+Source selection
+
+When multiple authorized sources exist:
+- Respect user preferences.
+- Respect language preferences.
+- Respect subtitle preferences.
+- Respect quality preferences.
+- Respect source priority.
+- Avoid unavailable sources.
+
+Do not claim automatic source switching is working unless the player actually implements it.
+
+---
+
+7. VIDEO PLAYER — ADVANCED IMPLEMENTATION
+
+Preserve and improve the existing Media3 player.
+
+Do not unnecessarily replace the player implementation.
+
+Player interface
+
+Create a premium, clean, responsive player interface.
+
+Controls:
+- Play.
+- Pause.
+- Seek.
+- Timeline.
+- Current time.
+- Duration.
+- Fullscreen.
+- Playback speed.
+- Quality selection when supported.
+- Subtitle selection.
+- Audio track selection.
+- Previous episode.
+- Next episode.
+- Source selection.
+- Picture-in-picture where supported.
+- Retry.
+- Error reporting.
+
+Playback progress
+
+Save playback progress.
+
+The progress system must:
+- Save progress periodically.
+- Save progress when leaving the player.
+- Save progress when playback is interrupted.
+- Avoid excessive database writes.
+- Restore playback when reopening.
+- Mark episodes completed using an appropriate threshold.
+- Handle interrupted playback.
+- Handle repeated playback.
+- Handle playback on multiple devices where supported.
+
+Continue Watching
+
+Integrate playback progress with the home screen and library.
+
+Next episode
+
+Implement:
+- Next episode detection.
+- Next episode availability.
+- End-of-episode notification.
+- Optional countdown.
+- Cancel countdown.
+- Automatic next episode playback when enabled.
+- Manual next episode button.
+
+Never play a nonexistent or unavailable episode.
+
+Intro and outro skipping
+
+Implement configurable skip markers when actual skip timestamps are available.
+
+Do not fabricate timestamps.
+
+Allow administrators or authorized metadata sources to provide skip markers.
+
+Subtitles
+
+Support subtitles provided by the selected authorized source.
+
+Support the appropriate formats.
+
+Implement:
+- Subtitle selection.
+- Subtitle language selection.
+- Subtitle visibility.
+- Subtitle styling.
+- Subtitle size.
+- Subtitle positioning.
+- Subtitle timing adjustments where supported.
+
+Quality
+
+Allow selection of available quality levels.
+
+Do not invent quality options.
+
+Picture-in-picture
+
+Implement Android Picture-in-Picture where supported.
+
+Handle lifecycle transitions.
+
+Handle permissions and system requirements.
+
+Error handling
+
+Handle:
+- Invalid media.
+- Network failure.
+- Timeout.
+- Source unavailable.
+- Unsupported format.
+- Subtitle failure.
+- Playback interruption.
+- Retry.
+- Source switching.
+
+Display clear messages.
+
+Do not expose sensitive internal errors.
+
+---
+
+8. DOWNLOAD SYSTEM
+
+Implement a complete download management system for authorized media.
+
+Preserve existing download-related infrastructure if it is functional.
+
+Download manager
+
+Implement:
+- Download queue.
+- Download progress.
+- Download status.
+- Pause.
+- Resume.
+- Cancel.
+- Retry.
+- Delete.
+- Download storage management.
+- Download history.
+- Completed downloads.
+- Failed downloads.
+- Storage usage.
+
+Download interface
+
+Create a dedicated Downloads screen.
+
+Display:
+- Anime artwork.
+- Anime title.
+- Episode number.
+- Download progress.
+- Download speed when available.
+- Estimated completion time when available.
+- File size.
+- Status.
+- Controls.
+
+Offline playback
+
+Allow completed authorized downloads to be played without internet.
+
+Handle missing files.
+Handle storage errors.
+Handle interrupted downloads.
+Handle application restart.
+Handle expired permissions or licenses where applicable.
+
+Storage management
+
+Allow the user to:
+- Choose storage preferences where supported.
+- Delete individual downloads.
+- Delete completed downloads.
+- Clear download history.
+- View storage usage.
+
+Do not claim offline playback is functional unless the implementation has been verified.
+
+---
+
+9. ANIME DETAILS SCREEN
+
+Modernize the anime details screen.
+
+Display:
+- Banner.
+- Poster.
+- Anime title.
+- Alternative titles.
+- Rating.
+- Status.
+- Genre.
+- Studio.
+- Season.
+- Year.
+- Synopsis.
+- Episode count.
+- Favorite button.
+- Add to list button.
+- Watch button when an authorized source is available.
+- Trailer when available through an authorized source.
+
+Seasons
+
+Support:
+- Multiple seasons.
+- Season selection.
+- Season ordering.
+- Season metadata.
+- Season episode lists.
+
+Avoid duplicate episode numbering across seasons.
+
+Episode list
+
+Display:
+- Episode number.
+- Episode title.
+- Episode artwork when available.
+- Release date.
+- Watched status.
+- Playback progress.
+- Available authorized sources.
+- Download status.
+
+Episode sorting
+
+Allow appropriate episode sorting.
+
+Watch status
+
+Display:
+- Unwatched.
+- Watching.
+- Completed.
+
+Use real user progress.
+
+---
+
+10. SEARCH SYSTEM
+
+Create a powerful search experience.
+
+Search:
+- Anime titles.
+- Alternative titles.
+- English titles.
+- Japanese titles.
+- Genres.
+- Anime metadata.
+
+Implement:
+- Debounced search.
+- Search suggestions.
+- Search history.
+- Clear search history.
+- Loading states.
+- Empty states.
+- Error states.
+- Search filters.
+- Search result caching.
+
+Search filters
+
+Filters should include:
+- Genre.
+- Type.
+- Year.
+- Season.
+- Status.
+- Rating where available.
+- Popularity where available.
+
+Avoid excessive API requests.
+
+---
+
+11. LIBRARY
+
+Create a comprehensive library.
+
+Include:
+- Favorites.
+- Watching.
+- Completed.
+- Plan to Watch.
+- On Hold.
+- Dropped.
+- Watch History.
+- Recently Watched.
+- Downloads.
+
+Library functionality
+
+Implement a complete anime library management system.
+
+Users must be able to:
+- Add anime to their library.
+- Remove anime from their library.
+- Change anime status.
+- Mark anime as completed.
+- Mark anime as watching.
+- Mark anime as planned.
+- Mark anime as on hold.
+- Mark anime as dropped.
+- Mark anime as favorite.
+- Track watched episodes.
+- Track total watched episodes.
+- Track watch progress.
+- View recently watched anime.
+- Resume playback.
+
+Library data must be synchronized with the user's account when authenticated.
+
+Use local caching to improve performance.
+
+Handle offline access to cached library data.
+
+Avoid duplicate library entries.
+
+Maintain data integrity.
+
+Library interface
+
+Create a visually organized library screen.
+
+Include tabs, filters, or sections for:
+- All.
+- Watching.
+- Completed.
+- Plan to Watch.
+- On Hold.
+- Dropped.
+- Favorites.
+
+Use an efficient and visually clean interface.
+
+Allow the user to sort the library by:
+- Recently updated.
+- Alphabetical.
+- Recently watched.
+- Rating.
+- Release date.
+
+Ensure that the library is based on actual user data.
+
+---
+
+12. PROFILE AND USER SETTINGS
+
+Create a complete profile system.
+
+Profile screen
+
+Display:
+- Avatar.
+- Username.
+- Email when appropriate.
+- User bio.
+- Account creation date.
+- Anime statistics.
+- Completed anime.
+- Watching anime.
+- Total watched episodes.
+- Total watch time when reliably calculated.
+- Favorite anime.
+- User activity.
+
+Profile editing
+
+Allow users to:
+- Change username.
+- Change avatar.
+- Edit bio.
+- Manage account settings.
+
+Username validation must prevent inappropriate or duplicate usernames where required.
+
+Avatar uploads must be securely handled.
+
+Profile privacy
+
+Do not expose private email addresses or account information to other users unnecessarily.
+
+Settings
+
+Implement:
+- Theme selection.
+- Language selection.
+- Notification settings.
+- Playback settings.
+- Subtitle settings.
+- Preferred quality.
+- Autoplay next episode.
+- Skip intro preferences.
+- Skip outro preferences.
+- Privacy settings.
+- Account settings.
+- Cache management.
+- Download settings.
+- About ANIMORA.
+- App version.
+- Terms of service.
+- Privacy policy.
+- Logout.
+
+Theme options:
+- Dark.
+- Light.
+- System default.
+
+Language options:
+- Arabic.
+- English.
+
+The application must correctly handle RTL and LTR layouts.
+
+Logout
+
+Implement a reliable logout process.
+
+Clear or invalidate authentication sessions appropriately.
+
+Do not unnecessarily delete local offline data unless the user explicitly chooses to do so.
+
+---
+
+13. NOTIFICATIONS AND AIRING REMINDERS
+
+Implement a complete notification system.
+
+Notification types:
+- New episode released.
+- Upcoming episode.
+- Anime airing reminder.
+- New anime announcement.
+- Community notification.
+- Account notification.
+- Administrative notification where applicable.
+
+Notification screen
+
+Display:
+- Notification title.
+- Notification message.
+- Timestamp.
+- Read status.
+- Notification type.
+- Relevant anime artwork where appropriate.
+
+Implement:
+- Mark as read.
+- Mark all as read.
+- Delete notification.
+- Notification history.
+- Notification preferences.
+
+Anime reminders
+
+Allow users to follow anime and optionally receive notifications when new episodes are expected.
+
+Users must be able to:
+- Enable reminders.
+- Disable reminders.
+- Select followed anime.
+- Manage reminder preferences.
+
+Push notifications
+
+Use Firebase Cloud Messaging or an appropriate supported notification architecture.
+
+Implement notification delivery through secure backend logic.
+
+Do not expose notification credentials.
+
+Handle Android notification permissions correctly.
+
+Respect user preferences.
+
+Avoid sending duplicate notifications.
+
+Notifications must be based on actual events or verified schedule information.
+
+Handle timezone differences correctly.
+
+---
+
+14. COMMUNITY SYSTEM
+
+Implement or improve the existing community functionality.
+
+Community features should be integrated into ANIMORA without compromising the core anime discovery and playback experience.
+
+Community
+
+Allow users to:
+- Create posts.
+- Comment on posts.
+- Reply to comments where supported.
+- Like posts.
+- Like comments where supported.
+- Share anime discussions.
+- Discuss anime.
+- Discuss episodes.
+- Discuss characters.
+- Discuss theories.
+
+Anime-related discussions
+
+Allow discussions to be associated with anime.
+
+Where possible, allow discussions to be associated with specific episodes.
+
+Spoiler protection
+
+Implement spoiler protection.
+
+Users must be able to mark content as a spoiler.
+
+Spoiler content must be hidden until the user chooses to reveal it.
+
+Spoiler warnings must be visible.
+
+Moderation
+
+Implement:
+- Report posts.
+- Report comments.
+- Report users.
+- Moderation status.
+- Content removal.
+- User restrictions where authorized.
+- Spam prevention.
+- Rate limiting.
+
+Community security
+
+Use secure database policies.
+
+Prevent unauthorized modification of posts.
+
+Prevent unauthorized deletion of other users' content.
+
+Prevent unauthorized modification of likes.
+
+Validate all user-generated content.
+
+Protect the application against abuse.
+
+Community interface
+
+Create a clean, modern community screen.
+
+Include:
+- Latest posts.
+- Popular posts.
+- Anime discussions.
+- User activity.
+- Search.
+- Filters.
+
+Avoid unnecessary clutter.
+
+The community must remain optional and must not interfere with anime browsing or playback.
+
+---
+
+15. ADMIN PANEL
+
+Create or improve the existing administration system.
+
+The administration system must be accessible only to properly authorized administrators.
+
+Never rely exclusively on client-side checks.
+
+Admin authorization must be validated server-side.
+
+Admin dashboard
+
+Display:
+- Anime catalog statistics.
+- User statistics.
+- Episode statistics.
+- Provider statistics.
+- Source health.
+- Synchronization status.
+- Recent reports.
+- Recent administrative actions.
+- System errors where available.
+
+Anime management
+
+Allow authorized administrators to:
+- Add anime metadata.
+- Edit anime metadata.
+- Delete anime when appropriate.
+- Manage alternative titles.
+- Manage genres.
+- Manage anime seasons.
+- Manage episodes.
+- Manage release metadata.
+- Manage posters and banners.
+- Correct metadata errors.
+
+Source management
+
+Allow authorized administrators to:
+- Add authorized video sources.
+- Edit authorized sources.
+- Remove sources.
+- Disable sources.
+- Enable sources.
+- Assign priorities.
+- Set language.
+- Set quality metadata.
+- Assign sources to episodes.
+- Verify source status.
+- Review source reports.
+- Inspect source errors.
+
+User management
+
+Allow authorized administrators to:
+- View users according to appropriate permissions.
+- Review reported users.
+- Suspend users where justified.
+- Restore suspended users.
+- Review user reports.
+
+Moderation
+
+Allow administrators to:
+- Review reports.
+- Review reported content.
+- Remove content.
+- Resolve reports.
+- Restrict abusive users.
+- Review moderation history.
+
+Synchronization controls
+
+Allow administrators to:
+- Trigger metadata synchronization.
+- View synchronization status.
+- View synchronization errors.
+- Review synchronization logs.
+- Retry failed synchronization tasks.
+
+Administrative security
+
+Implement:
+- Server-side authorization.
+- Secure role verification.
+- Audit logs.
+- Restricted administrative operations.
+- Protection against unauthorized privilege escalation.
+
+Do not allow users to become administrators through client-side profile editing.
+
+Do not expose privileged API keys.
+
+Administrative actions must be logged where appropriate.
+
+---
+
+16. BACKEND AND DATABASE ARCHITECTURE
+
+Review the existing backend and database architecture.
+
+Preserve working infrastructure.
+
+Improve it where necessary.
+
+The application should use a reliable architecture involving:
+- Android application.
+- Jetpack Compose.
+- ViewModels.
+- Repositories.
+- Room.
+- Supabase where appropriate.
+- Supabase Auth.
+- Supabase database.
+- Supabase Storage where appropriate.
+- Secure backend functions.
+- Metadata APIs.
+
+Database
+
+Review and improve database entities and relationships.
+
+Entities may include:
+- Profiles.
+- Anime.
+- Anime seasons.
+- Episodes.
+- Video sources.
+- Watchlist.
+- Watch history.
+- Watch progress.
+- Favorites.
+- Ratings.
+- Comments.
+- Posts.
+- Notifications.
+- Reports.
+- App settings.
+- Downloads metadata.
+- Provider configurations.
+
+Avoid unnecessary duplicate tables.
+
+Use appropriate primary keys.
+
+Use appropriate foreign keys.
+
+Use indexes for frequent queries.
+
+Implement database migrations safely.
+
+Do not destroy existing user data.
+
+Room
+
+Use Room for efficient local storage.
+
+Implement:
+- Appropriate indexes.
+- Efficient queries.
+- Transactions.
+- Migration strategies.
+- Offline caching.
+- Data synchronization.
+- Database integrity.
+
+Supabase
+
+Use Supabase where appropriate for:
+- Authentication.
+- User profiles.
+- Synchronization.
+- User library.
+- Community.
+- Notifications.
+- Reports.
+- Administrative data.
+
+Security
+
+Implement Row Level Security correctly.
+
+Review every relevant table.
+
+Prevent unauthorized access.
+
+Prevent users from modifying another user's data.
+
+Prevent privilege escalation.
+
+Prevent unauthorized access to administrative features.
+
+Use secure backend functions for privileged operations.
+
+Never embed Service Role Keys in the Android application.
+
+Never expose sensitive secrets.
+
+Data synchronization
+
+Implement a reliable synchronization strategy.
+
+Handle:
+- Offline changes.
+- Network restoration.
+- Duplicate requests.
+- Conflict resolution.
+- Retry.
+- Failure handling.
+- Synchronization timestamps.
+
+The application should remain usable when the network is unavailable.
+
+Do not allow synchronization failures to crash the application.
+
+---
+
+17. PERFORMANCE AND STABILITY
+
+Optimize ANIMORA for different Android devices.
+
+Performance
+
+Review:
+- Compose recompositions.
+- Lazy list performance.
+- Image loading.
+- Database queries.
+- API requests.
+- Caching.
+- Memory usage.
+- Player performance.
+- Navigation.
+- Background tasks.
+
+Implement optimizations where necessary.
+
+Avoid:
+- Excessive recompositions.
+- Unnecessary API requests.
+- Duplicate requests.
+- Memory leaks.
+- Excessive background tasks.
+- Unnecessary database writes.
+- Blocking the main thread.
+
+Images
+
+Use a reliable image-loading library.
+
+Implement:
+- Caching.
+- Appropriate image sizing.
+- Loading placeholders.
+- Error placeholders.
+- Image fallback.
+- Efficient image rendering.
+
+Networking
+
+Implement:
+- Appropriate timeouts.
+- Retry policies.
+- Error handling.
+- Caching.
+- Rate limiting.
+- Cancellation.
+- Network state handling.
+
+Weak devices
+
+Ensure the application remains responsive on low-end Android devices.
+
+Reduce unnecessary animations.
+
+Optimize image loading.
+
+Avoid excessive memory consumption.
+
+Stability
+
+Fix:
+- Crashes.
+- Navigation bugs.
+- State restoration problems.
+- Lifecycle issues.
+- Database errors.
+- Network failures.
+- Player failures.
+- Authentication failures.
+
+The application must not crash because an external API is temporarily unavailable.
+
+Use clear error states.
+
+---
+
+18. TESTING AND QUALITY ASSURANCE
+
+Perform testing wherever technically possible.
+
+Unit tests
+
+Test:
+- Repositories.
+- ViewModels.
+- Database operations.
+- Authentication logic.
+- Synchronization logic.
+- Anime mapping.
+- Episode mapping.
+- Watch progress.
+- Library management.
+- Source selection logic.
+
+Integration tests
+
+Test:
+- Supabase integration.
+- Room integration.
+- Metadata API integration.
+- Authentication.
+- Synchronization.
+- Playback source integration where testable.
+
+UI tests
+
+Test:
+- Navigation.
+- Authentication screens.
+- Home screen.
+- Search.
+- Anime details.
+- Library.
+- Player controls.
+- Settings.
+
+Test error states.
+Test loading states.
+Test empty states.
+Test Arabic.
+Test English.
+Test RTL.
+Test LTR.
+Test different screen sizes.
+Test network unavailable scenarios.
+Test authentication failures.
+Test application restart.
+Test database migration where applicable.
+
+Do not fabricate test results.
+
+If a test cannot be executed, clearly state that it was not executed.
+
+Fix actual failures wherever possible.
+
+Do not silently ignore failed tests.
+
+---
+
+19. FINAL IMPLEMENTATION REQUIREMENTS
+
+The implementation must be performed inside the existing ANIMORA project.
+
+Do not rebuild the application from scratch unless a specific technical requirement makes it necessary.
+
+Preserve existing working features.
+
+Preserve the existing application identity.
+
+Do not remove functional screens without justification.
+
+Do not replace real functionality with mock data.
+
+Do not create fake authentication.
+
+Do not create fake streaming functionality.
+
+Do not create fake download functionality.
+
+Do not fabricate anime metadata.
+
+Do not fabricate source availability.
+
+Do not claim that an API integration works unless it has been implemented and verified.
+
+Do not claim that a feature is fully functional merely because its interface exists.
+
+Implementation strategy
+
+Work in structured phases.
+
+PHASE 1
+Audit the project.
+Identify issues.
+Create a technical implementation plan.
+
+PHASE 2
+Improve the architecture.
+Fix existing bugs.
+Improve the database.
+Improve authentication.
+
+PHASE 3
+Modernize the UI.
+Improve navigation.
+Improve home screen.
+Improve anime details.
+Improve search.
+
+PHASE 4
+Improve anime metadata synchronization.
+Improve episode management.
+Improve airing schedules.
+
+PHASE 5
+Improve the video provider architecture.
+Improve the Media3 player.
+Improve playback progress.
+Improve source handling.
+
+PHASE 6
+Improve downloads.
+Improve offline playback.
+
+PHASE 7
+Improve the library.
+Improve profile.
+Improve settings.
+
+PHASE 8
+Improve notifications.
+Improve community.
+
+PHASE 9
+Improve administration.
+
+PHASE 10
+Optimize performance.
+Implement testing.
+Fix build errors.
+
+Final verification
+
+Before finishing:
+- Verify the project builds.
+- Verify Gradle configuration.
+- Verify Android manifest.
+- Verify dependencies.
+- Verify database migrations.
+- Verify navigation.
+- Verify authentication configuration.
+- Verify error handling.
+- Verify major screens.
+- Verify existing features were not unintentionally removed.
+
+If the build fails, investigate and fix the actual cause.
+
+Do not simply hide errors.
+
+Do not disable important functionality to make the build succeed.
+
+Do not delete files unnecessarily.
+
+Final report
+
+Provide a clear report containing:
+1. What was inspected.
+2. What was modified.
+3. What was repaired.
+4. What was added.
+5. What was optimized.
+6. What was preserved.
+7. What was tested.
+8. What tests passed.
+9. What tests failed.
+10. What was not tested.
+11. Remaining issues.
+12. Required configuration.
+13. Required credentials or environment variables, without exposing secret values.
+14. Build status.
+
+Be precise.
+
+Do not exaggerate.
+
+Do not claim success without verification.
+
+The objective is to make ANIMORA a genuinely improved, reliable, professional Android anime application, not merely a visually redesigned prototype.

@@ -52,6 +52,13 @@ data class AniListDetailData(
 )
 
 @JsonClass(generateAdapter = true)
+data class AniListTrailer(
+  val id: String? = null,
+  val site: String? = null,
+  val thumbnail: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
 data class AniListMedia(
   val id: Long,
   val idMal: Long? = null,
@@ -69,6 +76,7 @@ data class AniListMedia(
   val averageScore: Int? = null,
   val popularity: Int? = null,
   val studios: AniListStudioConnection? = null,
+  val trailer: AniListTrailer? = null,
   val characters: AniListCharacterConnection? = null,
   val relations: AniListRelationConnection? = null,
   val recommendations: AniListRecommendationConnection? = null,

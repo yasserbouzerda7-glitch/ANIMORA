@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +34,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.History
@@ -47,6 +47,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Upcoming
 import androidx.compose.material.icons.rounded.Whatshot
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,17 +71,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.LocalAnimoraStrings
 import com.example.data.local.ProfileEntity
-import com.example.ui.theme.AnimoraBrandViolet
-import com.example.ui.theme.CharcoalSurface
-import com.example.ui.theme.DeepMidnight
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.ObsidianBlack
-import com.example.ui.theme.RoyalViolet
-import com.example.ui.theme.SurfaceBorder
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.SunsetCrimson
 
 sealed interface DrawerAction {
   data object Home : DrawerAction
@@ -94,6 +90,7 @@ sealed interface DrawerAction {
   data object Favorites : DrawerAction
   data object WatchHistory : DrawerAction
   data object MyList : DrawerAction
+  data object Downloads : DrawerAction
   data object Settings : DrawerAction
   data object About : DrawerAction
   data object AccountOrSignIn : DrawerAction
@@ -105,6 +102,8 @@ fun AnimoraSideDrawer(
   profile: ProfileEntity?,
   unreadNotificationsCount: Int,
   contentLayoutDirection: LayoutDirection,
+  currentLanguage: AppLanguage = AppLanguage.AR,
+  onSelectLanguage: ((AppLanguage) -> Unit)? = null,
   onDismiss: () -> Unit,
   onAction: (DrawerAction) -> Unit,
 ) {
@@ -114,7 +113,7 @@ fun AnimoraSideDrawer(
     onDismiss()
   }
 
-  // Always enforce physical LTR for the outer overlay so drawer ALWAYS slides from the physical LEFT edge
+  // Always enforce physical LTR for the outer overlay so drawer slides from the physical LEFT edge
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(modifier = Modifier.fillMaxSize()) {
       AnimatedVisibility(
@@ -125,7 +124,7 @@ fun AnimoraSideDrawer(
         Box(
           modifier =
             Modifier.fillMaxSize()
-              .background(ObsidianBlack.copy(alpha = 0.68f))
+              .background(Color.Black.copy(alpha = 0.6f))
               .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -144,7 +143,7 @@ fun AnimoraSideDrawer(
           Surface(
             modifier =
               Modifier.fillMaxHeight()
-                .fillMaxWidth(0.76f)
+                .fillMaxWidth(0.78f)
                 .widthIn(min = 260.dp, max = 340.dp)
                 .clickable(
                   interactionSource = remember { MutableInteractionSource() },
@@ -152,8 +151,8 @@ fun AnimoraSideDrawer(
                   onClick = {},
                 )
                 .testTag("animora_left_drawer"),
-            color = DeepMidnight,
-            border = BorderStroke(1.dp, SurfaceBorder),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp),
           ) {
             Column(
@@ -165,7 +164,6 @@ fun AnimoraSideDrawer(
                   .padding(horizontal = 14.dp, vertical = 12.dp),
               verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              // Top Logo + Close Button
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -174,21 +172,24 @@ fun AnimoraSideDrawer(
                 AnimoraLogo(iconSize = 26.dp, showWordmark = true)
                 IconButton(
                   onClick = onDismiss,
-                  modifier = Modifier.size(44.dp).testTag("close_drawer_button"),
+                  modifier = Modifier.size(48.dp).testTag("close_drawer_button"),
                 ) {
-                  Icon(Icons.Rounded.Close, contentDescription = "Close", tint = TextPrimary)
+                  Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = strings.closeAction,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                  )
                 }
               }
 
-              // User Card
               Surface(
                 onClick = {
                   onDismiss()
                   onAction(DrawerAction.AccountOrSignIn)
                 },
                 shape = RoundedCornerShape(16.dp),
-                color = CharcoalSurface,
-                border = BorderStroke(1.dp, SurfaceBorder),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Row(
@@ -207,12 +208,12 @@ fun AnimoraSideDrawer(
                     Surface(
                       modifier = Modifier.size(42.dp),
                       shape = CircleShape,
-                      color = RoyalViolet,
+                      color = SunsetCrimson,
                     ) {
                       Icon(
                         Icons.Rounded.Person,
                         contentDescription = null,
-                        tint = TextPrimary,
+                        tint = Color.White,
                         modifier = Modifier.padding(9.dp),
                       )
                     }
@@ -221,14 +222,14 @@ fun AnimoraSideDrawer(
                     Text(
                       text = profile?.username ?: strings.continueWithGoogle,
                       style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                      color = TextPrimary,
+                      color = MaterialTheme.colorScheme.onSurface,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                       text = profile?.email ?: strings.googleAuthVerifiedNote,
                       style = MaterialTheme.typography.labelSmall,
-                      color = TextSecondary,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
@@ -236,7 +237,6 @@ fun AnimoraSideDrawer(
                 }
               }
 
-              // Account & Main
               DrawerGroupCard(title = strings.drawerAccountSection) {
                 DrawerMenuRow(Icons.Rounded.Home, strings.navHome) {
                   onDismiss(); onAction(DrawerAction.Home)
@@ -250,7 +250,6 @@ fun AnimoraSideDrawer(
                 }
               }
 
-              // Discover
               DrawerGroupCard(title = strings.drawerDiscoverSection) {
                 DrawerMenuRow(Icons.Rounded.Search, strings.navDiscover) {
                   onDismiss(); onAction(DrawerAction.Search)
@@ -260,14 +259,12 @@ fun AnimoraSideDrawer(
                 }
               }
 
-              // Community
               DrawerGroupCard(title = strings.drawerCommunitySection) {
                 DrawerMenuRow(Icons.Rounded.Forum, strings.navCommunity) {
                   onDismiss(); onAction(DrawerAction.Community)
                 }
               }
 
-              // Anime
               DrawerGroupCard(title = strings.drawerAnimeSection) {
                 DrawerMenuRow(Icons.Rounded.Whatshot, strings.popularAnime) {
                   onDismiss(); onAction(DrawerAction.Popular)
@@ -283,10 +280,12 @@ fun AnimoraSideDrawer(
                 }
               }
 
-              // My Space
               DrawerGroupCard(title = strings.drawerMySpaceSection) {
                 DrawerMenuRow(Icons.Rounded.Bookmark, strings.navLibrary) {
                   onDismiss(); onAction(DrawerAction.Library)
+                }
+                DrawerMenuRow(Icons.Rounded.DownloadForOffline, strings.downloadsTab) {
+                  onDismiss(); onAction(DrawerAction.Downloads)
                 }
                 DrawerMenuRow(Icons.Rounded.Favorite, strings.favoritesTab) {
                   onDismiss(); onAction(DrawerAction.Favorites)
@@ -299,10 +298,50 @@ fun AnimoraSideDrawer(
                 }
               }
 
-              // Settings & Info
               DrawerGroupCard(title = strings.drawerSettingsSection) {
                 DrawerMenuRow(Icons.Rounded.Settings, strings.settingsTitle) {
                   onDismiss(); onAction(DrawerAction.Settings)
+                }
+                if (onSelectLanguage != null) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = strings.quickLanguageLabel,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        text = strings.quickLanguageLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
+                    Row(
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      modifier = Modifier.fillMaxWidth(),
+                    ) {
+                      AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                          selected = currentLanguage == lang,
+                          onClick = { onSelectLanguage(lang) },
+                          label = { Text(lang.code.uppercase()) },
+                          colors =
+                            FilterChipDefaults.filterChipColors(
+                              selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                              selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                            ),
+                          modifier = Modifier.testTag("drawer_lang_${lang.code}"),
+                        )
+                      }
+                    }
+                  }
                 }
               }
 
@@ -330,13 +369,13 @@ private fun DrawerGroupCard(
     Text(
       text = title,
       style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-      color = TextSecondary,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.padding(horizontal = 6.dp),
     )
     Surface(
       shape = RoundedCornerShape(16.dp),
-      color = CharcoalSurface,
-      border = BorderStroke(1.dp, SurfaceBorder),
+      color = MaterialTheme.colorScheme.surfaceVariant,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -364,19 +403,19 @@ private fun DrawerMenuRow(
     Icon(
       imageVector = icon,
       contentDescription = label,
-      tint = ElectricBlue,
+      tint = MaterialTheme.colorScheme.primary,
       modifier = Modifier.size(20.dp),
     )
     Text(
       text = label,
       style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-      color = TextPrimary,
+      color = MaterialTheme.colorScheme.onSurface,
       modifier = Modifier.weight(1f),
     )
     if (badgeCount > 0) {
       Surface(
         shape = CircleShape,
-        color = AnimoraBrandViolet,
+        color = SunsetCrimson,
       ) {
         Text(
           text = badgeCount.coerceAtMost(99).toString(),
